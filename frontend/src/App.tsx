@@ -119,7 +119,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <AppUpdateBanner />
+      {!isStorefrontDomain() && <AppUpdateBanner />}
       <OfflineStatusBar />
       <Suspense fallback={<PageSpinner />}>
         <Routes>
