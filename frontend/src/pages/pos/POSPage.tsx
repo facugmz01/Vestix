@@ -30,6 +30,7 @@ import type { PosPaymentMethodId } from '@/features/pos/constants/posPaymentMeth
 import { computePosAmountDue } from '@/features/pos/utils/posRedemption';
 import { loyaltyApi } from '@/api/loyalty.api';
 import { settingsApi } from '@/api/settings.api';
+import { ShoppingBag, ShoppingCart } from 'lucide-react';
 import type { ProductVariant } from '@/types';
 
 export default function POSPage() {
@@ -74,6 +75,7 @@ export default function POSPage() {
   const [variantPickerOpen, setVariantPickerOpen] = useState(false);
   const [variantPickerOptions, setVariantPickerOptions] = useState<ProductVariant[]>([]);
   const [catalogFilters, setCatalogFilters] = useState<PosCatalogFilters>({});
+  const [mobilePanel, setMobilePanel] = useState<'catalog' | 'cart'>('catalog');
 
   const { data: priceListsData } = useQuery({
     queryKey: ['pos', 'price-lists'],
@@ -334,7 +336,15 @@ export default function POSPage() {
         hasLastSale={!!lastSaleSnapshot?.cart.length}
       />
 
-      <div className={styles.main}>
+      <div className={styles.main} data-mobile-panel={mobilePanel}>
+        <div className={styles.mobilePosTabs} role="group" aria-label="Vista del punto de venta">
+          <button type="button" aria-pressed={mobilePanel === 'catalog'} className={mobilePanel === 'catalog' ? styles.mobilePosTabActive : ''} onClick={() => setMobilePanel('catalog')}>
+            <ShoppingBag size={17} /> Productos
+          </button>
+          <button type="button" aria-pressed={mobilePanel === 'cart'} className={mobilePanel === 'cart' ? styles.mobilePosTabActive : ''} onClick={() => setMobilePanel('cart')}>
+            <ShoppingCart size={17} /> Venta <span className={styles.mobileCartCount}>{totalItems}</span>
+          </button>
+        </div>
         <POSProductGrid
           products={gridProducts}
           searchResults={searchResults}

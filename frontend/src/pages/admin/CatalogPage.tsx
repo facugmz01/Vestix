@@ -173,11 +173,18 @@ function ProductCard({
         <div className={styles.cardPricesRow}>
           {activeLists.length > 0 ? (
             activeLists.map(pl => {
-              const { price } = calculateVariantPriceInList(firstVariant, product.basePrice, pl);
+              const variantPrices = (product.variants?.length ? product.variants : [firstVariant])
+                .map(variant => calculateVariantPriceInList(variant, product.basePrice, pl).price);
+              const minPrice = Math.min(...variantPrices);
+              const maxPrice = Math.max(...variantPrices);
               return (
                 <div key={pl.id} className={styles.cardPriceListItem}>
                   <span className={styles.cardPriceListLabel}>{pl.name}:</span>
-                  <span className={styles.cardPriceListValue}>{formatCurrency(price)}</span>
+                  <span className={styles.cardPriceListValue}>
+                    {minPrice === maxPrice
+                      ? formatCurrency(minPrice)
+                      : `${formatCurrency(minPrice)} – ${formatCurrency(maxPrice)}`}
+                  </span>
                 </div>
               );
             })
@@ -254,7 +261,8 @@ export default function CatalogPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [pageSize] = useState(24);
   const [viewMode, setViewMode] = useState<'unified' | 'grid' | 'list'>(() => {
-    return (localStorage.getItem('vestix_catalog_view') as any) || 'unified';
+    const saved = localStorage.getItem('vestix_catalog_view') as 'unified' | 'grid' | 'list' | null;
+    return saved || (window.innerWidth <= 600 ? 'grid' : 'unified');
   });
 
   const handleSetViewMode = (mode: 'unified' | 'grid' | 'list') => {
