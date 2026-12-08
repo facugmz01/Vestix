@@ -50,6 +50,7 @@ import {
   PlusCircle,
   List,
   Calculator,
+  Eye,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Action, Subject } from '@/rbac/permissions';
@@ -242,6 +243,14 @@ export const NAV_SEGMENTS: NavSegment[] = [
           { id: 'rep-audit', label: 'Logs de Auditoría', to: '/admin/audit', icon: ShieldAlert },
           { id: 'rep-sync', label: 'Sincronización', to: '/admin/sync', icon: RefreshCw },
         ],
+      },
+      {
+        id: 'storefront-metrics',
+        label: 'Métricas de tienda',
+        to: '/admin/storefront-metrics',
+        icon: Eye,
+        action: 'read',
+        subject: 'Reports',
       },
       {
         id: 'channels',

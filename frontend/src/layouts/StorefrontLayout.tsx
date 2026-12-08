@@ -11,6 +11,36 @@ import { StorefrontSearchBar } from '@/components/storefront';
 import clsx from 'clsx';
 import styles from './StorefrontLayout.module.css';
 
+function trackStorefrontPage(path: string) {
+  try {
+    const visitorKey = 'vestix:store-analytics:visitor';
+    let visitorId = sessionStorage.getItem(visitorKey);
+    if (!visitorId) {
+      visitorId = crypto.randomUUID();
+      sessionStorage.setItem(visitorKey, visitorId);
+    }
+    const productId = path.match(/\/product\/([^/?]+)/)?.[1];
+    const visitKey = 'vestix:store-analytics:visit';
+    const productKey = productId ? `vestix:store-analytics:product:${productId}` : '';
+    const visit = !sessionStorage.getItem(visitKey);
+    const productView = Boolean(productKey && !sessionStorage.getItem(productKey));
+    if (!visit && !productView) return;
+    if (visit) sessionStorage.setItem(visitKey, '1');
+    if (productView) sessionStorage.setItem(productKey, '1');
+
+    const base = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
+    void fetch(`${base}/storefront/analytics`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visitorId, visit, productId: productView ? productId : undefined, referrer: document.referrer }),
+      keepalive: true,
+      credentials: 'omit',
+    }).catch(() => undefined);
+  } catch {
+    // Best effort only: analytics must never affect storefront navigation.
+  }
+}
+
 export default function StorefrontLayout() {
   const totalItems = useCartStore(s => s.totalItems());
   const prefix = storePrefix();
@@ -18,6 +48,10 @@ export default function StorefrontLayout() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const isCatalogRoute = location.pathname === prefix || location.pathname === `${prefix}/`;
+
+  useEffect(() => {
+    trackStorefrontPage(`${location.pathname}${location.search}`);
+  }, [location.pathname, location.search]);
 
   const { data: settings, isLoading } = useQuery({
     queryKey: ['storefrontSettings', prefix],

@@ -32,6 +32,7 @@ import { ShippingService } from '../shipping/shipping.service';
 import { NotificationTriggersService } from '../notifications/notification-triggers.service';
 import { normalizeWhatsAppPhone } from '../notifications/utils/phone.util';
 import { resolveStorefrontBaseUrl } from './storefront-url.util';
+import { StorefrontAnalyticsService } from './storefront-analytics.service';
 import * as crypto from 'crypto';
 
 // Fixed shipping rates
@@ -53,7 +54,41 @@ export class StorefrontController {
     private readonly settingsService: SettingsService,
     private readonly shippingService: ShippingService,
     private readonly notificationTriggers: NotificationTriggersService,
+    private readonly storefrontAnalytics: StorefrontAnalyticsService,
   ) {}
+
+  @Post('analytics')
+  @HttpCode(HttpStatus.ACCEPTED)
+  recordAnalytics(@Body() dto: any, @Req() req: Request) {
+    const productId = typeof dto?.productId === 'string' && dto.productId.length <= 80 ? dto.productId : undefined;
+    if (typeof dto?.visitorId !== 'string' || dto.visitorId.length > 80 || (dto.visit !== true && !productId)) {
+      return { accepted: false };
+    }
+    const header = (...names: string[]) => {
+      for (const name of names) {
+        const value = req.headers[name]?.toString().split(',')[0].trim();
+        if (value && value.length <= 120) return value;
+      }
+      return undefined;
+    };
+    const agent = (req.headers['user-agent'] || '').toString().toLowerCase();
+    const device = /bot|crawler|spider|preview/i.test(agent) ? 'bot' : /mobile|android|iphone|ipad/i.test(agent) ? 'mobile' : 'desktop';
+    let referrer: string | undefined;
+    try {
+      referrer = typeof dto.referrer === 'string' ? new URL(dto.referrer).hostname.slice(0, 120) : undefined;
+    } catch { referrer = undefined; }
+    this.storefrontAnalytics.enqueue({
+      visitorId: dto.visitorId,
+      visit: dto.visit === true,
+      productId,
+      country: header('cf-ipcountry', 'x-vercel-ip-country'),
+      region: header('cf-region', 'x-vercel-ip-country-region'),
+      city: header('cf-ipcity', 'x-vercel-ip-city'),
+      referrer,
+      device,
+    });
+    return { accepted: true };
+  }
 
   /**
    * GET /storefront/manifest.json

@@ -52,6 +52,7 @@ const PaymentsPage   = lazy(() => import('@/pages/admin/PaymentsPage'));
 const InvoicesPage   = lazy(() => import('@/pages/admin/InvoicesPage'));
 const POSPage        = lazy(() => import('@/pages/pos/POSPage'));
 const ReportsPage    = lazy(() => import('@/pages/admin/ReportsPage'));
+const StorefrontMetricsPage = lazy(() => import('@/pages/admin/StorefrontMetricsPage'));
 const NotificationsPage = lazy(() => import('@/pages/admin/NotificationsPage'));
 const IntegrationsPage = lazy(() => import('@/pages/admin/IntegrationsPage'));
 const AuditPage      = lazy(() => import('@/pages/admin/AuditPage'));
@@ -240,6 +241,7 @@ export default function App() {
 
               <Route element={<RequirePermission action="read"   subject="Reports" />}>
                 <Route path="/admin/reports"      element={<ReportsPage />} />
+                <Route path="/admin/storefront-metrics" element={<StorefrontMetricsPage />} />
                 <Route path="/admin/audit"         element={<AuditPage />} />
                 <Route path="/admin/sync"          element={<SyncStatusPage />} />
               </Route>

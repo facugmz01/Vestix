@@ -15,17 +15,19 @@ import styles from './ReportFilterBar.module.css';
 interface Props {
   filters: UseDashboardFiltersReturn;
   showDates?: boolean;
+  showBranch?: boolean;
   onRefresh?: () => void;
   isRefreshing?: boolean;
 }
 
-export function ReportFilterBar({ filters, onRefresh, isRefreshing, showDates = true }: Props) {
+export function ReportFilterBar({ filters, onRefresh, isRefreshing, showDates = true, showBranch = true }: Props) {
   const { branchId, setBranchId, preset, applyPreset, from, to, setFrom, setTo } = filters;
 
   const { data: branchData } = useQuery({
     queryKey: queryKeys.branches.all(),
     queryFn: () => branchesApi.getBranches({ pageSize: 100 }),
     staleTime: 1000 * 60 * 10,
+    enabled: showBranch,
   });
 
   const branches: Branch[] = branchData?.data || (branchData as any)?.items || [];
@@ -34,7 +36,7 @@ export function ReportFilterBar({ filters, onRefresh, isRefreshing, showDates = 
     <div className={styles.filterBarSticky}>
       <div className={styles.leftControls}>
         {/* Selector de Sucursal */}
-        <div className={styles.selectGroup}>
+        {showBranch && <div className={styles.selectGroup}>
           <Store size={16} className={styles.selectIcon} />
           <select
             value={branchId}
@@ -49,7 +51,7 @@ export function ReportFilterBar({ filters, onRefresh, isRefreshing, showDates = 
               </option>
             ))}
           </select>
-        </div>
+        </div>}
 
         {/* Presets rápidos */}
         {showDates && <><div className={styles.presetGroup}>

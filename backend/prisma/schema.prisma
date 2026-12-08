@@ -26,22 +26,22 @@ enum ProductType {
 // ==========================================
 
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  fullName  String?
-  phone     String?
-  roleId    String
-  role      Role     @relation(fields: [roleId], references: [id])
-  branchId  String?
-  branch    Branch?  @relation(fields: [branchId], references: [id])
-  isActive  Boolean  @default(true)
-  mfaEnabled Boolean @default(false)
-  mfaSecret  String?
+  id               String   @id @default(uuid())
+  email            String   @unique
+  password         String
+  fullName         String?
+  phone            String?
+  roleId           String
+  role             Role     @relation(fields: [roleId], references: [id])
+  branchId         String?
+  branch           Branch?  @relation(fields: [branchId], references: [id])
+  isActive         Boolean  @default(true)
+  mfaEnabled       Boolean  @default(false)
+  mfaSecret        String?
   mfaPendingSecret String?
-  mfaBackupCodes String[] @default([])
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  mfaBackupCodes   String[] @default([])
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   // Relaciones inversas agregadas
   openedShifts               CashShift[]         @relation("OpenedShifts")
@@ -117,16 +117,16 @@ model Branch {
 }
 
 model Warehouse {
-  id            String          @id @default(uuid())
+  id            String              @id @default(uuid())
   name          String
-  code          String?         @unique
-  type          String?         @default("STORAGE")
+  code          String?             @unique
+  type          String?             @default("STORAGE")
   address       String?
-  isActive      Boolean         @default(true)
+  isActive      Boolean             @default(true)
   branchId      String
-  branch        Branch          @relation(fields: [branchId], references: [id])
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  branch        Branch              @relation(fields: [branchId], references: [id])
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
   PurchaseOrder PurchaseOrder[]
   GoodsReceipt  GoodsReceipt[]
   locations     WarehouseLocation[]
@@ -203,6 +203,24 @@ model Product {
   updatedAt     DateTime                @updatedAt
 
   @@schema("catalog")
+}
+
+model StorefrontAnalyticsEvent {
+  id        String   @id @default(uuid())
+  visitorId String
+  type      String
+  productId String?
+  referrer  String?
+  device    String?
+  country   String?
+  region    String?
+  city      String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([productId, createdAt])
+  @@schema("sales")
 }
 
 model ProductVariant {
@@ -456,7 +474,7 @@ model GiftCard {
   issuedTo          String?
   customerId        String?
   customer          Customer? @relation(fields: [customerId], references: [id])
-  fundingType       String?   // INCOME | EXPENSE
+  fundingType       String? // INCOME | EXPENSE
   fundingNotes      String?
   accountId         String?
   verificationToken String    @unique @default(uuid())
@@ -960,8 +978,8 @@ model CashShift {
 model CurrentAccountMovement {
   id                 String            @id @default(uuid())
   accountId          String
-  entityType         String            // CUSTOMER | SUPPLIER
-  documentType       String            // RECEIPT | CREDIT_NOTE | DEBIT_NOTE
+  entityType         String // CUSTOMER | SUPPLIER
+  documentType       String // RECEIPT | CREDIT_NOTE | DEBIT_NOTE
   referenceId        String
   description        String
   amount             Float
@@ -1037,7 +1055,7 @@ model AccountAdjustment {
   previousBalance        Float
   adjustedBalance        Float
   difference             Float
-  type                   String                // INCOME_SURPLUS | EXPENSE_DEFICIT | RECONCILIATION
+  type                   String // INCOME_SURPLUS | EXPENSE_DEFICIT | RECONCILIATION
   reason                 String
   approvedById           String
   approvedBy             User                  @relation("ApprovedAccountAdjustments", fields: [approvedById], references: [id])
@@ -1152,13 +1170,13 @@ model WcVariantMapping {
 }
 
 model MlVariantMapping {
-  id            String         @id @default(uuid())
-  variantId     String         @unique
+  id            String    @id @default(uuid())
+  variantId     String    @unique
   mlItemId      String
   mlVariationId String?
   lastSyncAt    DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
@@ -1166,14 +1184,14 @@ model MlVariantMapping {
 }
 
 model ShopifyVariantMapping {
-  id                String   @id @default(uuid())
-  variantId         String   @unique
-  shopifyProductId  String
-  shopifyVariantId  String
-  inventoryItemId   String?
-  lastSyncAt        DateTime?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id               String    @id @default(uuid())
+  variantId        String    @unique
+  shopifyProductId String
+  shopifyVariantId String
+  inventoryItemId  String?
+  lastSyncAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
@@ -1317,18 +1335,18 @@ model OrderFulfillment {
 }
 
 model Delivery {
-  id                    String           @id @default(uuid())
-  fulfillmentId         String           @unique
-  fulfillment           OrderFulfillment @relation(fields: [fulfillmentId], references: [id], onDelete: Cascade)
-  status                String           @default("PENDING") // PENDING | ASSIGNED | IN_TRANSIT | ARRIVED | DELIVERED | FAILED
+  id                    String               @id @default(uuid())
+  fulfillmentId         String               @unique
+  fulfillment           OrderFulfillment     @relation(fields: [fulfillmentId], references: [id], onDelete: Cascade)
+  status                String               @default("PENDING") // PENDING | ASSIGNED | IN_TRANSIT | ARRIVED | DELIVERED | FAILED
   driverName            String?
   driverPhone           String?
   dispatchedAt          DateTime?
   estimatedArrival      DateTime?
   deliveryCode          String?
   deliveryCodeExpiresAt DateTime?
-  trackingToken         String?          @unique
-  driverToken           String?          @unique
+  trackingToken         String?              @unique
+  driverToken           String?              @unique
   carrierType           String?
   carrierShipmentId     String?
   labelUrl              String?
@@ -1338,8 +1356,8 @@ model Delivery {
   proofPhotoUrl         String?
   failureReason         String?
   notes                 String?
-  createdAt             DateTime         @default(now())
-  updatedAt             DateTime         @updatedAt
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
   validations           DeliveryValidation[]
 
   @@index([status])
@@ -1347,14 +1365,14 @@ model Delivery {
 }
 
 model DeliveryValidation {
-  id         String    @id @default(uuid())
-  deliveryId String
-  delivery   Delivery  @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
-  method     String    // OTP | MANUAL | CUSTOMER_CONFIRM
-  status     String    // PENDING | PASSED | FAILED
-  metadata   Json      @default("{}")
+  id          String    @id @default(uuid())
+  deliveryId  String
+  delivery    Delivery  @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  method      String // OTP | MANUAL | CUSTOMER_CONFIRM
+  status      String // PENDING | PASSED | FAILED
+  metadata    Json      @default("{}")
   validatedAt DateTime?
-  createdAt  DateTime  @default(now())
+  createdAt   DateTime  @default(now())
 
   @@index([deliveryId])
   @@schema("core")

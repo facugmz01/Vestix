@@ -11,6 +11,7 @@ import { LibroIvaService } from './libro-iva.service';
 import { toStartOfDayArgentina, toEndOfDayArgentina } from './utils/report-date.util';
 import { JwtAuthGuard } from '../../core/auth/jwt-auth.guard';
 import { PermissionsGuard } from '../../core/rbac/guards/permissions.guard';
+import { StorefrontAnalyticsService } from '../../domains/sales/storefront-analytics.service';
 
 const mockSalesReport: any = {
   getSalesSummary: jest.fn(),
@@ -44,6 +45,10 @@ const mockLibroIvaService: any = {
   getCompras: jest.fn(),
 };
 
+const mockStorefrontAnalytics: any = {
+  getSummary: jest.fn(),
+};
+
 describe('ReportsController', () => {
   let controller: ReportsController;
 
@@ -58,6 +63,7 @@ describe('ReportsController', () => {
         { provide: PurchasesReportService, useValue: mockPurchasesReport },
         { provide: ReportExportService, useValue: mockReportExport },
         { provide: LibroIvaService, useValue: mockLibroIvaService },
+        { provide: StorefrontAnalyticsService, useValue: mockStorefrontAnalytics },
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -80,6 +86,18 @@ describe('ReportsController', () => {
       mockDashboard.getDashboard.mockReturnValue(expected);
       expect(controller.getDashboard('b1')).toEqual(expected);
       expect(mockDashboard.getDashboard).toHaveBeenCalledWith('b1');
+    });
+  });
+
+  describe('getStorefrontAnalytics', () => {
+    it('delegates with Argentina date boundaries', () => {
+      const expected = { visits: 4 };
+      mockStorefrontAnalytics.getSummary.mockReturnValue(expected);
+      expect(controller.getStorefrontAnalytics('2026-01-01', '2026-01-31')).toEqual(expected);
+      expect(mockStorefrontAnalytics.getSummary).toHaveBeenCalledWith(
+        toStartOfDayArgentina('2026-01-01'),
+        toEndOfDayArgentina('2026-01-31'),
+      );
     });
   });
 

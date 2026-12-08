@@ -15,7 +15,7 @@ Los dominios funcionales viven en `backend/src/domains/`; infraestructura en `co
 | Identificadores y etiquetas | `domains/catalog/` | `identifiers.service.ts`, `utils/`, `labels/`: códigos, plantillas, render y ZPL |
 | Ventas | `domains/sales/` | `sales.service.ts`, `checkout.orchestrator.ts`, `repositories/sale-order.repository.ts`; cotizaciones, confirmación, cancelación, importaciones |
 | POS | `domains/sales/` | `pos.service.ts`, `pos.controller.ts`, `pos-qr-store.service.ts`, `pos-webhooks.controller.ts`, `cash-registers.controller.ts` |
-| Tienda | `domains/sales/` | `storefront.controller.ts`, `storefront-auth.controller.ts`, `storefront-customer-identity.service.ts`, `storefront-coupons.controller.ts`, `mercadopago.service.ts` |
+| Tienda | `domains/sales/` | `storefront.controller.ts`, `storefront-auth.controller.ts`, `storefront-customer-identity.service.ts`, `storefront-analytics.service.ts`, `storefront-coupons.controller.ts`, `mercadopago.service.ts`; panel en `features/reports/components/StorefrontReportPanel.tsx` |
 | Clientes y beneficios | `domains/sales/` | `customers.service.ts`, `loyalty/`, `gift-cards/`, `returns/` |
 | Sincronización | `domains/sales/` | `offline.controller.ts`, `sync-engine.service.ts`, `conflict-resolution.service.ts` |
 | Inventario | `domains/logistics/` | `inventory.service.ts`, `stock-movement.service.ts`, `reservations/`, `reservation-expiry.job.ts`, `transfers/` |

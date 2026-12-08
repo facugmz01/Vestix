@@ -19,6 +19,7 @@ El código actual, los módulos registrados y `schema.prisma` prevalecen sobre e
 - UI: React Router, TanStack Query, Zustand, Axios, CSS Modules y tokens CSS. PWA y catálogo offline Dexie; cola de operaciones persistida con idb-keyval.
 - La PWA usa actualización con confirmación visible: cuando hay un service worker nuevo, `AppUpdateBanner` permite limpiar caches descartables y aplicar la actualización. La acción conserva `erp-offline-queue` para no perder operaciones pendientes.
 - Storefront público: desde 2026-11-21 usa un único sistema visual editorial; los temas legacy (`classic`, `minimal`, `streetwear`, `catalog`, `app_like`) ya no se exponen ni se renderizan. El backend conserva el campo `storefrontTheme` por compatibilidad, pero normaliza la respuesta a `editorial`.
+- Métricas del storefront: eventos anónimos `storefront_visit` y `product_view` en `sales.StorefrontAnalyticsEvent`. Un solo beacon por navegación útil; buffer en memoria limitado a 5.000 eventos, inserciones de hasta 500 cada 10 s y descarte si falla almacenamiento. No se espera DB desde el endpoint ni se guarda IP; la ubicación depende de headers geográficos confiables del proxy. Panel dentro de Reportes (`Reports:read`).
 
 ## Entradas que resuelven la mayoría de las tareas
 

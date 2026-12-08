@@ -39,6 +39,14 @@ export interface CashSummaryReport {
   dailySeries:      { date: string; income: number; expenses: number }[];
 }
 
+export interface StorefrontAnalyticsReport {
+  visits: number;
+  productViews: number;
+  daily: { date: string; visits: number }[];
+  locations: { country: string | null; region: string | null; city: string | null; visits: number }[];
+  topProducts: { productId: string | null; name: string; views: number }[];
+}
+
 export const reportsApi = {
   getDashboard: (branchId?: string) =>
     get<DashboardSummary>('/reports/dashboard', { params: cleanParams({ branchId }) }),
@@ -63,6 +71,9 @@ export const reportsApi = {
 
   getCashSummary: (from: string, to: string, branchId?: string) =>
     get<CashSummaryReport>('/reports/cash/summary', { params: cleanParams({ from, to, branchId }) }),
+
+  getStorefrontAnalytics: (from: string, to: string) =>
+    get<StorefrontAnalyticsReport>('/reports/storefront', { params: cleanParams({ from, to }) }),
 
   exportReport: (type: string, params: Record<string, string>) =>
     post<{ downloadUrl: string }>(`/reports/export/${type}`, params),
