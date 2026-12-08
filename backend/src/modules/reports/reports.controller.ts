@@ -10,7 +10,6 @@ import { RequirePermissions } from '../../core/rbac/decorators/require-permissio
 import { JwtAuthGuard } from '../../core/auth/jwt-auth.guard';
 import { PermissionsGuard } from '../../core/rbac/guards/permissions.guard';
 import { toStartOfDayArgentina, toEndOfDayArgentina } from './utils/report-date.util';
-import { StorefrontAnalyticsService } from '../../domains/sales/storefront-analytics.service';
 
 @Controller('reports')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -23,19 +22,12 @@ export class ReportsController {
     private readonly purchasesReport: PurchasesReportService,
     private readonly reportExport: ReportExportService,
     private readonly libroIvaService: LibroIvaService,
-    private readonly storefrontAnalytics: StorefrontAnalyticsService,
   ) {}
 
   @Get('dashboard')
   @RequirePermissions({ action: 'read', subject: 'Reports' })
   getDashboard(@Query('branchId') branchId?: string) {
     return this.dashboardService.getDashboard(branchId || undefined);
-  }
-
-  @Get('storefront')
-  @RequirePermissions({ action: 'read', subject: 'Reports' })
-  getStorefrontAnalytics(@Query('from') from: string, @Query('to') to: string) {
-    return this.storefrontAnalytics.getSummary(toStartOfDayArgentina(from), toEndOfDayArgentina(to));
   }
 
   @Get('sales/summary')

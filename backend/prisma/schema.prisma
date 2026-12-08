@@ -199,31 +199,10 @@ model Product {
   variants      ProductVariant[]
   comboLines    ProductComboLine[]
   collections   ProductCollectionItem[]
-  storefrontViews StorefrontAnalyticsEvent[]
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
 
   @@schema("catalog")
-}
-
-model StorefrontAnalyticsEvent {
-  id        String   @id @default(uuid())
-  visitorId String
-  type      String
-  productId String?
-  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
-  referrer  String?
-  device    String?
-  country   String?
-  region    String?
-  city      String?
-  createdAt DateTime @default(now())
-
-  @@index([createdAt])
-  @@index([type, createdAt])
-  @@index([productId, createdAt])
-  @@index([visitorId, type, createdAt])
-  @@schema("sales")
 }
 
 model ProductVariant {

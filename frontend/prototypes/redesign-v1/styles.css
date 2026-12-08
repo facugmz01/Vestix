@@ -855,6 +855,7 @@ html[data-theme="dark"] .theme-icon-sun { display: block !important; }
 .module-table-panel .search-field { flex:1 1 250px; }
 .module-table-panel .select-field select { min-width:155px; }
 .module-table-panel .prototype-note { margin:12px 14px 14px; }
+.module-table-panel .product-row-actions > button:first-child { min-height:36px; }
 .scan-preview, .quick-calc { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:14px; padding:16px; }
 .scan-preview > div { display:flex; align-items:center; gap:13px; }
 .scan-preview h2, .quick-calc h2 { margin:0 0 4px; font-size:15px; }
@@ -877,6 +878,7 @@ html[data-theme="dark"] .theme-icon-sun { display: block !important; }
 html[data-theme="dark"] .module-tabs button[aria-selected="true"] { border-color:var(--border); background:var(--raised); }
 html[data-theme="dark"] .quick-calc > strong { color:var(--text); }
 html[data-theme="dark"] .module-form-fields input { border-color:var(--control); background:var(--raised); color:var(--text); }
+html[data-theme="dark"] .module-table-panel .product-row-actions > button:first-child { color:var(--accent); }
 @media (max-width:640px) {
   .module-tabs { margin-right:-15px; margin-left:-15px; padding:0 15px 8px; }
   .module-summary { gap:4px 8px; }

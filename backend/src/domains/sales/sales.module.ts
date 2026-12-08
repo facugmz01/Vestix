@@ -36,7 +36,6 @@ import { GiftCardsService } from './gift-cards/gift-cards.service';
 import { GiftCardsController } from './gift-cards/gift-cards.controller';
 import { PublicGiftCardController } from './gift-cards/public-gift-card.controller';
 import { OfflineController } from './offline.controller';
-import { StorefrontAnalyticsService } from './storefront-analytics.service';
 
 
 @Global()
@@ -81,7 +80,6 @@ import { StorefrontAnalyticsService } from './storefront-analytics.service';
     SaleOrderRepository,
     LoyaltyService,
     GiftCardsService,
-    StorefrontAnalyticsService,
   ],
   exports: [
     SalesService,
@@ -96,7 +94,6 @@ import { StorefrontAnalyticsService } from './storefront-analytics.service';
     LoyaltyService,
     GiftCardsService,
     StorefrontCustomerIdentityService,
-    StorefrontAnalyticsService,
   ],
 })
 export class SalesModule {}

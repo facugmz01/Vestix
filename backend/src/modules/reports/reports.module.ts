@@ -8,10 +8,9 @@ import { PurchasesReportService } from './purchases-report.service';
 import { ReportExportService } from './report-export.service';
 import { LibroIvaService } from './libro-iva.service';
 import { SettingsModule } from '../settings/settings.module';
-import { SalesModule } from '../../domains/sales/sales.module';
 
 @Module({
-  imports: [SettingsModule, SalesModule],
+  imports: [SettingsModule],
   controllers: [ReportsController],
   providers: [
     SalesReportService,
