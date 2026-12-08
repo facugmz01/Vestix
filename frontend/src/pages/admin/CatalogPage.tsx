@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -643,12 +644,13 @@ export default function CatalogPage() {
         />
       )}
 
-      {previewImage && (
+      {previewImage && createPortal((
         <div
           className={styles.lightbox}
           onClick={() => setPreviewImage(null)}
           role="dialog"
           aria-modal="true"
+          aria-label="Vista previa de imagen"
         >
           <div className={styles.lightboxBackdrop} />
           <div className={styles.lightboxContent} onClick={(e) => e.stopPropagation()}>
@@ -694,7 +696,7 @@ export default function CatalogPage() {
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </PageContainer>
   );
 }
