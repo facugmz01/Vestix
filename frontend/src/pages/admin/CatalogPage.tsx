@@ -18,7 +18,7 @@ import { productsApi } from '@/api/products.api';
 import { branchesApi } from '@/api/branches.api';
 import { priceListsApi } from '@/api/priceLists.api';
 import { queryKeys } from '@/api/queryKeys';
-import { resolveFirstProductImage } from '@/utils/imageUrl';
+import { normalizeImageUrl, resolveFirstProductImage } from '@/utils/imageUrl';
 import { formatCurrency } from '@/utils/formatCurrency';
 import type { Product, PriceList } from '@/types';
 import { ActionGuard } from '@/rbac/ActionGuard';
@@ -78,7 +78,7 @@ function ProductCard({
   onEdit: (p: Product) => void;
   onDelete: (p: Product) => void;
   onDuplicate?: (p: Product) => void;
-  onPreviewImage?: (src: string, name: string, sku?: string) => void;
+  onPreviewImage?: (src: string, name: string, sku?: string, images?: string[]) => void;
 }) {
   const cat = (product as any).category?.name || '—';
   const totalStock = product.totalStock ?? (product.variants || []).reduce((acc, v) => acc + (v.stock?.available ?? 0), 0);
@@ -117,7 +117,8 @@ function ProductCard({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onPreviewImage?.(imgSrc, product.name, product.baseSku);
+                const images = (product.images || []).map(normalizeImageUrl).filter((image): image is string => Boolean(image));
+                onPreviewImage?.(imgSrc, product.name, product.baseSku, images.length ? images : [imgSrc]);
               }}
               className={clsx(styles.cardActionBtn, styles.cardActionBtnZoom)}
               title="Ver imagen en tamaño completo"
@@ -273,12 +274,19 @@ export default function CatalogPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [bulkUpdaterOpen, setBulkUpdaterOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [previewImage, setPreviewImage] = useState<{ src: string; name: string; sku?: string } | null>(null);
+  const [previewImage, setPreviewImage] = useState<{ src: string; name: string; sku?: string; images: string[] } | null>(null);
+  const [previewImageIndex, setPreviewImageIndex] = useState(0);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && previewImage) {
         setPreviewImage(null);
+      }
+      if (previewImage?.images.length && e.key === 'ArrowRight') {
+        setPreviewImageIndex((index) => (index + 1) % previewImage.images.length);
+      }
+      if (previewImage?.images.length && e.key === 'ArrowLeft') {
+        setPreviewImageIndex((index) => (index - 1 + previewImage.images.length) % previewImage.images.length);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -564,7 +572,10 @@ export default function CatalogPage() {
           onEdit={handleEdit}
           onDelete={handleDeletePrompt}
           onDuplicate={handleDuplicate}
-          onPreviewImage={(src, name, sku) => setPreviewImage({ src, name, sku })}
+          onPreviewImage={(src, name, sku) => {
+            setPreviewImage({ src, name, sku, images: [src] });
+            setPreviewImageIndex(0);
+          }}
         />
       ) : viewMode === 'grid' ? (
         <div className={styles.grid}>
@@ -578,7 +589,10 @@ export default function CatalogPage() {
               onEdit={handleEdit}
               onDelete={handleDeletePrompt}
               onDuplicate={handleDuplicate}
-              onPreviewImage={(src, name, sku) => setPreviewImage({ src, name, sku })}
+              onPreviewImage={(src, name, sku, images) => {
+                setPreviewImage({ src, name, sku, images: images?.length ? images : [src] });
+                setPreviewImageIndex(0);
+              }}
             />
           ))}
         </div>
@@ -648,11 +662,31 @@ export default function CatalogPage() {
               <X size={20} />
             </button>
             <img
-              src={previewImage.src}
+              src={previewImage.images[previewImageIndex] || previewImage.src}
               alt={previewImage.name}
-              className={styles.lightboxImage}
+              className={styles.lightboxImg}
             />
-            <div className={styles.lightboxCaption}>
+            {previewImage.images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className={clsx(styles.lightboxNav, styles.lightboxPrev)}
+                  onClick={() => setPreviewImageIndex((index) => (index - 1 + previewImage.images.length) % previewImage.images.length)}
+                  aria-label="Ver foto anterior"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className={clsx(styles.lightboxNav, styles.lightboxNext)}
+                  onClick={() => setPreviewImageIndex((index) => (index + 1) % previewImage.images.length)}
+                  aria-label="Ver foto siguiente"
+                >
+                  ›
+                </button>
+              </>
+            )}
+            <div className={styles.lightboxFooter}>
               <h3 className={styles.lightboxTitle}>{previewImage.name}</h3>
               {previewImage.sku && (
                 <p className={styles.lightboxSubtitle}>SKU: {previewImage.sku}</p>
