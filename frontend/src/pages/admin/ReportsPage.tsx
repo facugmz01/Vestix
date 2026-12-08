@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import {
   TrendingUp, ShoppingBag, Package, Wallet,
   BarChart2, AlertCircle, ArrowUpRight,
+  Globe,
 } from 'lucide-react';
 
 import { PageContainer, Section } from '@/components/ui';
@@ -19,12 +20,13 @@ import { SalesReportPanel }     from '@/features/reports/components/SalesReportP
 import { StockReportPanel }     from '@/features/reports/components/StockReportPanel';
 import { PurchasesReportPanel } from '@/features/reports/components/PurchasesReportPanel';
 import { CashReportPanel }      from '@/features/reports/components/CashReportPanel';
+import { StorefrontReportPanel } from '@/features/reports/components/StorefrontReportPanel';
 import { useDashboard }         from '@/features/reports/hooks/useDashboard';
 import { useDashboardFilters }  from '@/features/reports/hooks/useDashboardFilters';
 import { OnboardingQuickStart } from '@/components/dashboard/OnboardingQuickStart';
 import styles from './ReportsPage.module.css';
 
-type ReportTab = 'overview' | 'sales' | 'stock' | 'purchases' | 'cash';
+type ReportTab = 'overview' | 'sales' | 'stock' | 'purchases' | 'cash' | 'storefront';
 
 const TABS: { id: ReportTab; label: string; icon: React.ReactNode }[] = [
   { id: 'overview',  label: 'Dashboard', icon: <BarChart2   size={14} /> },
@@ -32,6 +34,7 @@ const TABS: { id: ReportTab; label: string; icon: React.ReactNode }[] = [
   { id: 'stock',     label: 'Stock',     icon: <Package     size={14} /> },
   { id: 'purchases', label: 'Compras',   icon: <ShoppingBag size={14} /> },
   { id: 'cash',      label: 'Caja',      icon: <Wallet      size={14} /> },
+  { id: 'storefront',label: 'Tienda',    icon: <Globe       size={14} /> },
 ];
 
 function TabNav({ activeTab, onChange }: { activeTab: ReportTab; onChange: (t: ReportTab) => void }) {
@@ -141,6 +144,7 @@ export default function ReportsPage() {
       {activeTab === 'stock'     && <Section><StockReportPanel branchId={branchId || undefined} /></Section>}
       {activeTab === 'purchases' && <Section><PurchasesReportPanel from={from} to={to} branchId={branchId || undefined} /></Section>}
       {activeTab === 'cash'      && <Section><CashReportPanel from={from} to={to} branchId={branchId || undefined} /></Section>}
+      {activeTab === 'storefront' && <Section><StorefrontReportPanel from={from} to={to} /></Section>}
       <OnboardingQuickStart />
     </PageContainer>
   );

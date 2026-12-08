@@ -70,6 +70,8 @@ services:
       BACKEND_URL: ${APP_URL:-http://localhost}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       SKIP_DB_SYNC: ${SKIP_DB_SYNC:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      PURCHASE_SCAN_MODEL: ${PURCHASE_SCAN_MODEL:-gemini-3.5-flash-lite}
       AFIP_ACCESS_TOKEN: ${AFIP_ACCESS_TOKEN:-}
       AFIP_CUIT: ${AFIP_CUIT:-}
       EVOLUTION_API_URL: ${EVOLUTION_API_URL:-}

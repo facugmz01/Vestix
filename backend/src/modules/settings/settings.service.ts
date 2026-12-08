@@ -35,7 +35,7 @@ const execFileAsync = promisify(execFile);
 
 const SENSITIVE_FIELDS: Record<string, string[]> = {
   notifications: ['smtpPass', 'evolutionApiKey', 'fcmServerKey'],
-  integrations:  ['mpAccessToken', 'mpWebhookSecret', 'mlSecretKey', 'wooConsumerSecret', 'shopifyAccessToken'],
+  integrations:  ['mpAccessToken', 'mpWebhookSecret', 'mlSecretKey', 'wooConsumerSecret', 'shopifyAccessToken', 'geminiApiKey', 'orcaRouterApiKey'],
 };
 
 /** Sentinel returned by maskSection — never a real credential. */
@@ -186,6 +186,9 @@ export interface DeliverySettings {
 }
 
 export interface IntegrationSettings {
+  geminiApiKey?: string;
+  orcaRouterApiKey?: string;
+  purchaseScanProvider?: 'ORCA' | 'GEMINI';
   mercadopagoEnabled: boolean;
   mercadolibreEnabled: boolean;
   woocommerceEnabled: boolean;
@@ -571,11 +574,37 @@ export class SettingsService implements OnModuleInit {
     return this.maskForResponse(row);
   }
 
+  async getGeminiApiKey(): Promise<string | null> {
+    const row = await this.getCachedRaw();
+    return row?.integrations?.geminiApiKey || null;
+  }
+
+  async getPurchaseScanConfig(): Promise<{ provider: 'ORCA' | 'GEMINI'; orcaKey: string | null; geminiKey: string | null }> {
+    const row = await this.getCachedRaw();
+    const integrations = row?.integrations || {};
+    return {
+      provider: integrations.purchaseScanProvider === 'ORCA' ? 'ORCA' : 'GEMINI',
+      orcaKey: integrations.orcaRouterApiKey || null,
+      geminiKey: integrations.geminiApiKey || process.env.GEMINI_API_KEY || null,
+    };
+  }
+
   /**
    * Updates a single section atomically. Encrypts sensitive fields before persisting.
    * This is the preferred update path (called by PATCH /settings/:section).
    */
   async updateSection(section: string, dto: Record<string, any>, userId: string) {
+    if (section === 'integrations') {
+      for (const field of ['geminiApiKey', 'orcaRouterApiKey']) {
+        if (dto[field] !== undefined && dto[field] !== MASK_VALUE &&
+          (typeof dto[field] !== 'string' || !dto[field].trim() || dto[field].length > 256 || /\s/.test(dto[field]))) {
+          throw new BadRequestException('La clave API tiene un formato inválido.');
+        }
+      }
+      if (dto.purchaseScanProvider !== undefined && !['ORCA', 'GEMINI'].includes(dto.purchaseScanProvider)) {
+        throw new BadRequestException('Proveedor de escaneo inválido.');
+      }
+    }
     return await this.prisma.$transaction(async (tx) => {
       const current = await tx.systemSettings.findUnique({ where: { id: 'default' } });
       if (!current) throw new Error('SystemSettings default row not found');
@@ -607,8 +636,8 @@ export class SettingsService implements OnModuleInit {
         resource: 'SystemSettings',
         resourceId: 'default',
         module: 'SettingsService',
-        previousValue: { [section]: currentSection },
-        newValue: { [section]: merged }, // Log unencrypted for readability (masked later if needed)
+        previousValue: { [section]: this.maskSection(section, currentSection) },
+        newValue: { [section]: this.maskSection(section, merged) },
         description: `Updated settings section: ${section}`,
       });
 

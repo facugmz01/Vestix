@@ -6,6 +6,7 @@ import { GoodsReceiptService } from './receipts/goods-receipt.service';
 import { SuppliersService } from './suppliers.service';
 import { SuppliersController } from './suppliers.controller';
 import { PrismaModule } from '../../core/prisma/prisma.module';
+import { PurchaseDocumentService } from './purchase-document.service';
 
 @Global()
 @Module({
@@ -19,6 +20,7 @@ import { PrismaModule } from '../../core/prisma/prisma.module';
     PurchasingService,
     GoodsReceiptService,
     SuppliersService,
+    PurchaseDocumentService,
   ],
   exports: [
     PurchasingService,

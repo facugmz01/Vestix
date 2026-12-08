@@ -1,4 +1,4 @@
-import { get, post, patch, del } from './client';
+import { get, post, patch, del, apiClient, upload } from './client';
 import { cleanParams } from './requestUtils';
 import type { PurchaseOrder, PagedResponse, Supplier, ProductVariant } from '@/types';
 
@@ -58,6 +58,9 @@ export interface RegisterPurchasePaymentDto {
 }
 
 export const purchasesApi = {
+  scanDocument: async (file: File): Promise<{ documentType: string; supplier: string | null; documentNumber: string | null; ocrText?: string; lines: { description: string; sku: string | null; quantity: number; unitCost: number | null; brand: string | null; category: string | null }[] }> => {
+    return upload('/purchasing/scan-document', file);
+  },
   getOrders: (filters?: PurchaseFilters) =>
     get<PagedResponse<PurchaseOrder>>('/purchasing/orders', { params: cleanParams(filters ?? {}) }),
 

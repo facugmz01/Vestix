@@ -1,4 +1,7 @@
-import { Controller, Post, Body, Get, Query, Param, ParseUUIDPipe, Patch, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Post, Body, Get, Query, Param, ParseUUIDPipe, Patch, Delete, UseGuards, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import { PurchaseDocumentService } from './purchase-document.service';
 import { PurchasingService } from './purchasing.service';
 import { GoodsReceiptService } from './receipts/goods-receipt.service';
 import { RequirePermissions } from '../../core/rbac/decorators/require-permissions.decorator';
@@ -20,7 +23,15 @@ export class PurchasingController {
   constructor(
     private readonly purchasingService: PurchasingService,
     private readonly goodsReceiptService: GoodsReceiptService,
+    private readonly purchaseDocumentService: PurchaseDocumentService,
   ) {}
+
+  @Post('scan-document')
+  @RequirePermissions({ action: 'create', subject: 'Purchasing' })
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
+  scanDocument(@UploadedFile() file?: Express.Multer.File) {
+    return this.purchaseDocumentService.extract(file);
+  }
 
   @Get('orders')
   @RequirePermissions({ action: 'read', subject: 'Purchasing' })

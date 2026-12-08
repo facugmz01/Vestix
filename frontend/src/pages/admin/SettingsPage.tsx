@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Building2, FileText, Bell, Plug, ChevronRight,
-  Settings as SettingsIcon, ShoppingCart, QrCode, Smartphone, Tag, Receipt, Gift,
+  Settings as SettingsIcon, ShoppingCart, QrCode, Smartphone, Tag, Receipt, Gift, ScanLine,
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -37,7 +37,8 @@ type SettingsTab =
   | 'arca'
   | 'notifications'
   | 'integrations'
-  | 'mobile';
+  | 'mobile'
+  | 'purchaseScan';
 
 const TAB_META: Record<SettingsTab, { label: string; icon: React.ReactNode; description: string }> = {
   general:       { label: 'Datos del comercio',   icon: <Building2 size={16} />,    description: 'Nombre, logo y datos fiscales básicos' },
@@ -51,12 +52,13 @@ const TAB_META: Record<SettingsTab, { label: string; icon: React.ReactNode; desc
   arca:          { label: 'ARCA / Facturación',   icon: <FileText size={16} />,       description: 'Integración con ARCA/AFIP' },
   notifications: { label: 'Notificaciones',     icon: <Bell size={16} />,           description: 'Emails, SMS y plantillas' },
   integrations:  { label: 'Integraciones',      icon: <Plug size={16} />,           description: 'Apps y servicios externos' },
+  purchaseScan:  { label: 'Escaneo de compras', icon: <ScanLine size={16} />,       description: 'Clave Gemini para facturas y remitos' },
   mobile:        { label: 'App móvil / PWA',      icon: <Smartphone size={16} />,     description: 'Instalación y comportamiento PWA' },
 };
 
 const TAB_GROUPS: { label: string; tabs: SettingsTab[] }[] = [
   { label: 'Comercio', tabs: ['general', 'pos', 'receipt'] },
-  { label: 'Operación', tabs: ['fiscal', 'labels', 'giftcards', 'arca'] },
+  { label: 'Operación', tabs: ['fiscal', 'labels', 'giftcards', 'arca', 'purchaseScan'] },
   { label: 'Canales', tabs: ['storefront', 'qr', 'mobile'] },
   { label: 'Sistema', tabs: ['notifications', 'integrations'] },
 ];
@@ -74,7 +76,7 @@ export default function SettingsPage() {
     }
   }, [tabParam]);
 
-  const { isLoading } = useQuery({
+  const { data: settings, isLoading } = useQuery({
     queryKey: queryKeys.settings.get(),
     queryFn: settingsApi.getSettings,
   });
@@ -134,10 +136,20 @@ export default function SettingsPage() {
             {activeTab === 'arca' && <ArcaSettingsPanel />}
             {activeTab === 'notifications' && <NotificationSettingsPanel />}
             {activeTab === 'integrations' && <IntegrationSettingsPanel />}
+            {activeTab === 'purchaseScan' && <PurchaseScanSettingsPanel />}
             {activeTab === 'mobile' && <PwaSettingsPanel />}
           </div>
         </div>
       </PageContainer>
     </ActionGuard>
   );
+}
+
+function PurchaseScanSettingsPanel() {
+  return <section className={styles.scanSettings}>
+    <h2>Escaneo de facturas y remitos</h2>
+    <p>Vestix usa OCR local con Tesseract (español e inglés) y Poppler para PDF. Los archivos se procesan temporalmente en el backend y no se envían a proveedores externos.</p>
+    <div className={styles.ocrSteps}><strong>Cómo funciona</strong><ol><li>Subís una foto o PDF desde Nueva compra.</li><li>El OCR reconoce el texto y propone renglones, cantidades y costos.</li><li>Revisás los datos y vinculás cada producto con una variante del catálogo.</li></ol></div>
+    <p>La lectura de tablas puede requerir correcciones manuales. Se admiten archivos de hasta 10 MB y PDFs de hasta 20 páginas.</p>
+  </section>;
 }

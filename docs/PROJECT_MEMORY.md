@@ -10,6 +10,8 @@ El código actual, los módulos registrados y `schema.prisma` prevalecen sobre e
 
 ## Producto y arquitectura
 
+- Carga asistida de compras: `POST /api/purchasing/scan-document` acepta PDF/JPG/PNG/WebP (10 MB), usa OrcaRouter o Gemini según `SystemSettings.integrations.purchaseScanProvider`, con claves cifradas en la misma sección. OrcaRouter convierte PDFs de hasta 4 páginas a JPEG temporal usando Poppler. La clave se administra en Configuración → Escaneo de compras. `NewPurchasePage` exige vincular cada línea a una variante existente antes de agregarla a la compra; no modifica stock durante el escaneo.
+
 - ERP/POS para retail de indumentaria en Argentina; sucursales, depósitos, variantes, compras, tesorería, facturación ARCA, tienda online y entregas.
 - Monolito modular NestJS 11 en `backend/`; React 18 + Vite 5 en `frontend/`. Cada aplicación tiene su propio package.json; contratos parciales en `shared/types/index.ts`.
 - PostgreSQL mediante Prisma 5.10: **71 modelos** en 7 schemas (`core`, `catalog`, `inventory`, `sales`, `purchasing`, `finance`, `settings`). Fuente: `backend/prisma/schema.prisma`.
@@ -17,6 +19,7 @@ El código actual, los módulos registrados y `schema.prisma` prevalecen sobre e
 - UI: React Router, TanStack Query, Zustand, Axios, CSS Modules y tokens CSS. PWA y catálogo offline Dexie; cola de operaciones persistida con idb-keyval.
 - La PWA usa actualización con confirmación visible: cuando hay un service worker nuevo, `AppUpdateBanner` permite limpiar caches descartables y aplicar la actualización. La acción conserva `erp-offline-queue` para no perder operaciones pendientes.
 - Storefront público: desde 2026-11-21 usa un único sistema visual editorial; los temas legacy (`classic`, `minimal`, `streetwear`, `catalog`, `app_like`) ya no se exponen ni se renderizan. El backend conserva el campo `storefrontTheme` por compatibilidad, pero normaliza la respuesta a `editorial`.
+- Métricas del storefront: eventos anónimos `storefront_visit` y `product_view` en `sales.StorefrontAnalyticsEvent`; se envían en segundo plano con `keepalive`, sin bloquear navegación. Sólo guardan ID aleatorio por sesión, producto, dominio referente, tipo de dispositivo y ubicación aproximada si el proxy aporta headers; nunca persisten IP. Panel dentro de Reportes con permiso `Reports:read`.
 
 ## Entradas que resuelven la mayoría de las tareas
 

@@ -70,6 +70,9 @@ export interface NotificationSettings {
 }
 
 export interface IntegrationSettings {
+  geminiApiKey?: string;
+  orcaRouterApiKey?: string;
+  purchaseScanProvider?: 'ORCA' | 'GEMINI';
   mercadopagoEnabled: boolean;
   mercadolibreEnabled: boolean;
   woocommerceEnabled: boolean;

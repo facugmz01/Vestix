@@ -8,6 +8,26 @@
   overflow: hidden;
 }
 
+.scanPanel { margin-bottom: 16px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-0); }
+.scanHeader { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.scanHeader h2 { margin: 0 0 4px; font-size: 18px; }
+.scanHeader p { margin: 0 0 16px; color: var(--text-secondary); }
+.scanRows { display: grid; gap: 10px; max-height: 460px; overflow: auto; margin-bottom: 16px; }
+.scanRow { display: grid; grid-template-columns: minmax(150px, 2fr) 90px 120px minmax(180px, 2fr); gap: 10px; align-items: start; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.scanRow strong, .scanRow small, .scanRow label { display: block; }
+.scanRow small { margin-top: 5px; color: var(--text-secondary); }
+.scanDescription { min-width: 0; overflow-wrap: anywhere; }
+.scanSummary { display: flex; gap: 16px; flex-wrap: wrap; margin: 0 0 14px; color: var(--text-secondary); font-size: 13px; }
+.scanRow label { font-size: 12px; color: var(--text-secondary); }
+.scanRow input, .scanRow select { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text-primary); }
+.matchField { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
+.matchField label, .matchField select, .matchField small { flex: 1 1 100%; }
+.scanFooter { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.ocrDetails { flex: 1 1 300px; color: var(--text-secondary); font-size: 13px; }
+.ocrDetails summary { cursor: pointer; }
+.ocrDetails pre { max-height: 220px; overflow: auto; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .scanRow { grid-template-columns: 1fr 1fr; } .scanRow > :first-child, .matchField { grid-column: 1 / -1; } }
+
 .headerActions {
   display: flex;
   gap: 10px;

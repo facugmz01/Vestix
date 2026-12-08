@@ -12,6 +12,8 @@
   const themeStorageKey = 'vestix-redesign-theme';
   let savedTheme = 'light';
   try { savedTheme = localStorage.getItem(themeStorageKey) === 'dark' ? 'dark' : 'light'; } catch { /* Storage may be disabled in private browsing. */ }
+  const demoTheme = new URLSearchParams(window.location.search).get('theme');
+  if (demoTheme === 'dark' || demoTheme === 'light') savedTheme = demoTheme;
   function applyTheme(theme, persist = true) {
     const isDark = theme === 'dark';
     document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
@@ -285,6 +287,165 @@
     $('#salesRows').innerHTML = data.sales.map((sale) => `<tr><td class="mono">${sale.at}</td><td class="mono">${sale.id}</td><td>${sale.customer}</td><td>${sale.units} <span class="table-unit">unid.</span></td><td class="numeric">${currency.format(sale.total)}</td><td>${sale.method}</td><td><span class="status-label status-ok"><i></i>Confirmada</span></td></tr>`).join('');
   }
 
+  const supplierById = (id) => data.taxonomy.suppliers.find((supplier) => supplier.id === id);
+  const purchaseTotal = (order) => sum(order.lines.map((line) => line.qty * line.unitCost));
+  const purchaseReceived = (order) => sum(order.lines.map((line) => line.received * line.unitCost));
+  const dateShort = (value) => new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short' }).format(new Date(`${value}T12:00:00`));
+  const statusClass = (status) => ['Recibida', 'Aprobado', 'Autorizada', 'Pagado', 'Conectado'].includes(status) ? 'status-ok' : ['Pendiente', 'Parcial', 'En cola', 'Revisar'].includes(status) ? 'status-warning' : 'status-draft';
+  const statusMark = (status) => `<span class="status-label ${statusClass(status)}"><i></i>${escapeHTML(status)}</span>`;
+  let activePurchaseId = null;
+
+  function renderPurchases() {
+    const query = ($('#purchaseSearch')?.value || '').trim().toLocaleLowerCase('es-AR');
+    const selectedStatus = $('#purchaseStatusFilter')?.value || 'all';
+    const open = data.purchases.filter((order) => order.status !== 'Recibida');
+    const incoming = open.reduce((total, order) => total + purchaseTotal(order) - purchaseReceived(order), 0);
+    const due = open.filter((order) => order.dueAt <= '2026-12-08').length;
+    $('#purchaseSummary').innerHTML = `<strong>${open.length}</strong><span>órdenes abiertas</span><span class="summary-separator"></span><strong>${currency.format(incoming)}</strong><span>por recibir</span><span class="summary-separator"></span><strong>${due}</strong><span>con entrega prevista hoy o antes</span>`;
+    const attention = open.filter((order) => order.dueAt <= '2026-12-08');
+    $('#purchaseAttention').innerHTML = attention.length ? `<div class="attention-mark" aria-hidden="true">!</div><div><strong>${attention.length} entrega${attention.length === 1 ? '' : 's'} requiere${attention.length === 1 ? '' : 'n'} seguimiento</strong><p>${attention.map((order) => `${escapeHTML(order.id)} · ${escapeHTML(supplierById(order.supplierId)?.companyName || 'Proveedor')} · ${order.status === 'Parcial' ? 'recepción parcial' : 'sin recibir'}`).join(' &nbsp;·&nbsp; ')}</p></div><button class="text-link" type="button" id="clearPurchaseFilters">Ver órdenes <span aria-hidden="true">→</span></button>` : '<div><strong>Sin recepciones vencidas</strong><p>Las órdenes abiertas están dentro de su fecha prevista.</p></div>';
+    const rows = data.purchases.filter((order) => {
+      const supplier = supplierById(order.supplierId)?.companyName || '';
+      return (selectedStatus === 'all' || order.status === selectedStatus) && `${order.id} ${supplier}`.toLocaleLowerCase('es-AR').includes(query);
+    });
+    $('#purchaseRows').innerHTML = rows.map((order) => {
+      const ordered = sum(order.lines.map((line) => line.qty)); const received = sum(order.lines.map((line) => line.received));
+      return `<tr><td class="mono"><strong>${escapeHTML(order.id)}</strong></td><td>${escapeHTML(supplierById(order.supplierId)?.companyName || 'Proveedor')}<small class="table-secondary mobile-only">${escapeHTML(order.status)} · ${received}/${ordered} unid.</small></td><td>${dateShort(order.createdAt)}</td><td>${dateShort(order.dueAt)}</td><td>${received} / ${ordered} <span class="table-unit">unid.</span></td><td class="numeric">${currency.format(purchaseTotal(order))}</td><td>${statusMark(order.status)}</td><td><div class="product-row-actions"><button type="button" data-purchase-view="${escapeHTML(order.id)}">Ver</button>${order.status !== 'Recibida' ? `<button type="button" data-purchase-receive="${escapeHTML(order.id)}">Recibir</button>` : ''}</div></td></tr>`;
+    }).join('');
+    $('#purchaseCount').textContent = `${rows.length} de ${data.purchases.length} órdenes`;
+    $('#purchaseEmpty').hidden = rows.length > 0;
+  }
+
+  function renderFinance() {
+    const finance = data.finance;
+    const cashSales = finance.cashMovements.filter((item) => item.method === 'Efectivo').reduce((total, item) => total + item.amount, 0);
+    const cashExpected = finance.session.opening + cashSales;
+    const income = finance.cashMovements.reduce((total, item) => total + Math.max(0, item.amount), 0);
+    const supplierBalances = data.purchases.filter((order) => order.status !== 'Recibida').map((order) => ({ order, amount: purchaseTotal(order) - purchaseReceived(order) }));
+    const openPayables = supplierBalances.reduce((total, item) => total + item.amount, 0);
+    const pendingExpenses = finance.expenses.filter((expense) => expense.status === 'Pendiente').reduce((total, expense) => total + expense.amount, 0);
+    const pendingPayments = finance.payments.filter((payment) => payment.status === 'Pendiente').reduce((total, payment) => total + payment.amount, 0);
+    $('#cashSummary').innerHTML = `<strong>${currency.format(cashExpected)}</strong><span>efectivo esperado</span><span class="summary-separator"></span><strong>${currency.format(income)}</strong><span>ingresos del turno</span><span class="summary-separator"></span><strong>${finance.cashMovements.length}</strong><span>movimientos</span>`;
+    $('#cashRows').innerHTML = finance.cashMovements.map((movement) => `<tr><td class="mono">${movement.time}</td><td>${escapeHTML(movement.detail)}</td><td>${escapeHTML(movement.method)}</td><td class="numeric ${movement.amount < 0 ? 'amount-negative' : ''}">${movement.amount < 0 ? '− ' : '+ '}${currency.format(Math.abs(movement.amount))}</td></tr>`).join('');
+    $('#cashCloseTotals').innerHTML = `<div class="close-total-row"><span>Apertura</span><strong>${currency.format(finance.session.opening)}</strong></div><div class="close-total-row"><span>Ventas en efectivo</span><strong>${currency.format(cashSales)}</strong></div><div class="close-total-row close-total-result"><span>Efectivo esperado</span><strong>${currency.format(cashExpected)}</strong></div>`;
+    const accounts = [
+      { name: 'Caja Palermo', type: 'Efectivo', last: `Hoy · ${finance.cashMovements.at(-1)?.time || '—'}`, balance: cashExpected, due: 0 },
+      { name: 'Banco Galicia', type: 'Cuenta bancaria', last: 'Hoy · 12:05', balance: 248600, due: pendingPayments },
+      { name: 'Mercado Pago', type: 'Billetera', last: 'Hoy · 11:44', balance: 192300, due: 0 },
+    ];
+    $('#accountSummary').innerHTML = `<strong>${currency.format(accounts.reduce((total, account) => total + account.balance, 0))}</strong><span>saldo en cuentas</span><span class="summary-separator"></span><strong>${currency.format(openPayables)}</strong><span>compras por pagar</span><span class="summary-separator"></span><strong>${currency.format(pendingExpenses)}</strong><span>gastos pendientes</span>`;
+    $('#accountRows').innerHTML = accounts.map((account) => `<tr><td><strong>${escapeHTML(account.name)}</strong></td><td>${escapeHTML(account.type)}</td><td>${account.last}</td><td class="numeric">${currency.format(account.balance)}</td><td class="numeric">${account.due ? currency.format(account.due) : '—'}</td></tr>`).join('');
+    $('#supplierAccountRows').innerHTML = supplierBalances.map(({ order, amount }) => `<tr><td>${escapeHTML(supplierById(order.supplierId)?.companyName || 'Proveedor')}</td><td class="mono">${escapeHTML(order.id)}</td><td>${dateShort(order.dueAt)}</td><td class="numeric">${currency.format(amount)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty-inline">No hay saldos abiertos de proveedores.</td></tr>';
+    $('#expenseSummary').innerHTML = `<strong>${finance.expenses.length}</strong><span>gastos del período</span><span class="summary-separator"></span><strong>${currency.format(finance.expenses.reduce((total, expense) => total + expense.amount, 0))}</strong><span>importe registrado</span><span class="summary-separator"></span><strong>${currency.format(pendingExpenses)}</strong><span>pendiente de pago</span>`;
+    $('#expenseRows').innerHTML = finance.expenses.filter((expense) => `${expense.id} ${expense.detail} ${expense.category} ${expense.account}`.toLocaleLowerCase('es-AR').includes(($('#expenseSearch')?.value || '').toLocaleLowerCase('es-AR'))).map((expense) => `<tr><td>${dateShort(expense.date)}</td><td><strong>${escapeHTML(expense.detail)}</strong><small class="table-secondary">${escapeHTML(expense.id)}</small></td><td>${escapeHTML(expense.category)}</td><td>${escapeHTML(expense.account)}</td><td class="numeric">${currency.format(expense.amount)}</td><td>${statusMark(expense.status)}</td></tr>`).join('');
+    $('#paymentSummary').innerHTML = `<strong>${finance.payments.length}</strong><span>pagos registrados</span><span class="summary-separator"></span><strong>${currency.format(finance.payments.reduce((total, payment) => total + payment.amount, 0))}</strong><span>importe total</span><span class="summary-separator"></span><strong>${currency.format(pendingPayments)}</strong><span>por confirmar</span>`;
+    $('#paymentRows').innerHTML = finance.payments.filter((payment) => `${payment.id} ${payment.counterparty} ${payment.detail}`.toLocaleLowerCase('es-AR').includes(($('#paymentSearch')?.value || '').toLocaleLowerCase('es-AR'))).map((payment) => `<tr><td>${dateShort(payment.date)}</td><td class="mono">${escapeHTML(payment.id)}</td><td><strong>${escapeHTML(payment.counterparty)}</strong><small class="table-secondary">${escapeHTML(payment.detail)}</small></td><td>${escapeHTML(payment.method)}</td><td class="numeric">${currency.format(payment.amount)}</td><td>${statusMark(payment.status)}</td></tr>`).join('');
+    const queued = finance.invoices.filter((invoice) => invoice.status === 'En cola').length;
+    $('#invoiceSummary').innerHTML = `<strong>${finance.invoices.length}</strong><span>comprobantes del día</span><span class="summary-separator"></span><strong>${finance.invoices.length - queued}</strong><span>autorizados</span><span class="summary-separator"></span><strong>${queued}</strong><span>en cola</span>`;
+    $('#invoiceRows').innerHTML = finance.invoices.map((invoice) => `<tr><td class="mono">${escapeHTML(invoice.id)}</td><td>${dateShort(invoice.date)}</td><td>${escapeHTML(invoice.customer)}</td><td class="numeric">${currency.format(invoice.total)}</td><td>${statusMark(invoice.status)}</td><td><button class="text-link" type="button" data-invoice-view="${escapeHTML(invoice.id)}">Ver</button></td></tr>`).join('');
+  }
+
+  const reportState = { tab: 'sales', period: 'week', branch: 'Palermo' };
+  const reportLabels = { sales: 'Ventas netas', purchases: 'Compras recibidas', stock: 'Unidades disponibles', cash: 'Ingresos de caja', tax: 'Comprobantes autorizados' };
+  function reportPeriodValues(source) {
+    return reportState.period === 'week' ? { labels: source.labels, values: source.values } : source.periods[reportState.period];
+  }
+  function renderReport() {
+    const source = data.reports[reportState.tab];
+    const periodData = reportPeriodValues(source); const values = periodData.values; const labels = periodData.labels;
+    const activeTotal = sum(values); const max = Math.max(...values); const maxIndex = values.indexOf(max);
+    const peakLabel = source.labels[maxIndex];
+    const periodLabel = reportState.period === 'week' ? '2–7 dic. · muestra' : reportState.period === 'month' ? 'Diciembre · muestra' : 'Octubre–diciembre · muestra';
+    const formatValue = source.unit === 'ARS' ? (value) => currency.format(value) : (value) => `${integer.format(value)} ${source.unit}`;
+    $('#reportChartTitle').textContent = reportLabels[reportState.tab]; $('#reportUnit').textContent = source.unit;
+    $('#reportFinding').textContent = `${periodLabel} · ${reportState.branch} · pico ${peakLabel}: ${formatValue(max)}`;
+    const primaryMetric = reportState.tab === 'stock' ? values.at(-1) : activeTotal;
+    $('#reportSummary').innerHTML = `<div class="report-total"><span>${reportState.tab === 'stock' ? 'Disponible más reciente' : `${reportLabels[reportState.tab]} · ${periodLabel}`}</span><strong>${formatValue(primaryMetric)}</strong><small>${reportState.tab === 'stock' ? 'Unidades al cierre del período' : source.unit === 'ARS' ? 'Importe acumulado del período' : `Total registrado en ${source.unit}`}</small></div><div class="report-mini-stat"><span>Mayor registro diario</span><strong>${formatValue(max)}</strong><small>${peakLabel}</small></div><div class="report-mini-stat"><span>${reportState.tab === 'stock' ? 'Primer dato' : 'Promedio diario'}</span><strong>${formatValue(reportState.tab === 'stock' ? values[0] : Math.round(activeTotal / values.length))}</strong><small>${reportState.tab === 'stock' ? 'unidades disponibles' : `en ${values.length} días`}</small></div>`;
+    $('#reportTableTitle').textContent = reportState.tab === 'stock' ? 'Stock por día' : reportState.tab === 'tax' ? 'Comprobantes por día' : `${reportLabels[reportState.tab]} por día`;
+    $('#reportBreakdown').innerHTML = labels.map((label, index) => `<div class="breakdown-row"><span>${label}</span><span class="breakdown-track"><i style="width:${max ? Math.max(2, (values[index] / Math.max(...values)) * 100) : 0}%"></i></span><strong>${formatValue(values[index])}</strong></div>`).join('');
+    $('#reportInsight').textContent = reportState.tab === 'stock' ? `El disponible cae de ${integer.format(values[0])} a ${integer.format(values.at(-1))} unidades en el período observado.` : `${peakLabel} concentra el mayor registro. El promedio observado es ${formatValue(Math.round(activeTotal / values.length))} por día.`;
+    if (window.Charts?.bars) Charts.bars($('#reportChart'), { labels, values, highlight: maxIndex, format: source.unit === 'ARS' ? Charts.fmt.compact : Charts.fmt.int });
+    $$('[data-report-tab]').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.reportTab === reportState.tab)));
+  }
+
+  function renderSettings() {
+    const business = $('#businessSettingsForm'); const operation = $('#operationSettingsForm');
+    if (!business || !operation) return;
+    Object.entries(data.settings.business).forEach(([key, value]) => { if (business.elements[key]) business.elements[key].value = value; });
+    Object.entries(data.settings.operation).forEach(([key, value]) => { const field = operation.elements[key]; if (field) { if (field.type === 'checkbox') field.checked = Boolean(value); else field.value = value; } });
+    $('#branchScopeSummary').innerHTML = `<div><span>Sucursal activa</span><strong>${escapeHTML(data.branch)}</strong></div><div><span>Depósito de stock</span><strong>${escapeHTML(data.warehouse)}</strong></div><div><span>Moneda</span><strong>${escapeHTML(data.settings.operation.currency)}</strong></div><div><span>Zona horaria</span><strong>${escapeHTML(data.settings.operation.timezone)}</strong></div>`;
+    $('#integrationRows').innerHTML = data.settings.integrations.map((integration) => `<div class="integration-row"><div><strong>${escapeHTML(integration.name)}</strong><small>${escapeHTML(integration.detail)}</small></div><span>${statusMark(integration.status)}</span><button class="btn" type="button" data-integration-action="${escapeHTML(integration.name)}">${integration.status === 'Revisar' ? 'Revisar' : 'Configurar'}</button></div>`).join('');
+  }
+
+  function downloadCSV(filename, rows) {
+    const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(';')).join('\n');
+    const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); link.download = filename; link.click(); URL.revokeObjectURL(link.href);
+    announce('Archivo CSV de muestra descargado.');
+  }
+  function exportFinanceView() {
+    const selected = $('[data-finance-tab][aria-selected="true"]')?.dataset.financeTab || 'cash';
+    if (selected === 'expenses') downloadCSV('vestix-gastos-demo.csv', [['Fecha', 'Concepto', 'Categoría', 'Cuenta', 'Importe', 'Estado'], ...data.finance.expenses.map((item) => [item.date, item.detail, item.category, item.account, item.amount, item.status])]);
+    else if (selected === 'payments') downloadCSV('vestix-pagos-demo.csv', [['Fecha', 'Proveedor', 'Detalle', 'Medio', 'Importe', 'Estado'], ...data.finance.payments.map((item) => [item.date, item.counterparty, item.detail, item.method, item.amount, item.status])]);
+    else downloadCSV('vestix-movimientos-demo.csv', [['Hora', 'Detalle', 'Medio', 'Importe'], ...data.finance.cashMovements.map((item) => [item.time, item.detail, item.method, item.amount])]);
+  }
+  function exportReportView() {
+    const report = data.reports[reportState.tab];
+    const periodData = reportPeriodValues(report);
+    downloadCSV(`vestix-reporte-${reportState.tab}-demo.csv`, [['Período', reportState.period, 'Sucursal', reportState.branch], ['Fecha', report.label, report.unit], ...periodData.labels.map((label, index) => [label, report.label, periodData.values[index]])]);
+  }
+
+  function renderNewPurchaseOptions() {
+    const form = $('#purchaseForm');
+    form.elements.supplierId.innerHTML = data.taxonomy.suppliers.map((supplier) => `<option value="${escapeHTML(supplier.id)}">${escapeHTML(supplier.companyName)}</option>`).join('');
+    form.elements.productId.innerHTML = data.products.map((product) => `<option value="${escapeHTML(product.id)}">${escapeHTML(product.name)} · ${escapeHTML(product.id)}</option>`).join('');
+    const product = productById.get(form.elements.productId.value);
+    if (product) form.elements.unitCost.value = product.cost;
+    updateNewPurchaseTotal();
+  }
+  function updateNewPurchaseTotal() {
+    const form = $('#purchaseForm');
+    $('#purchaseFormTotal').textContent = currency.format(Math.max(0, Number(form.elements.qty.value || 0) * Number(form.elements.unitCost.value || 0)));
+  }
+
+  $('#purchaseSearch').addEventListener('input', renderPurchases);
+  $('#purchaseStatusFilter').addEventListener('change', renderPurchases);
+  $('#expenseSearch').addEventListener('input', renderFinance);
+  $('#paymentSearch').addEventListener('input', renderFinance);
+  $('#reportPeriod').addEventListener('change', (event) => { reportState.period = event.target.value; renderReport(); });
+  $('#reportBranch').addEventListener('change', (event) => { reportState.branch = event.target.value === 'Todas las sucursales' ? 'Todas las sucursales' : 'Palermo'; renderReport(); });
+  $('#purchaseForm').elements.productId.addEventListener('change', (event) => { const product = productById.get(event.target.value); if (product) $('#purchaseForm').elements.unitCost.value = product.cost; updateNewPurchaseTotal(); });
+  $('#purchaseForm').addEventListener('input', updateNewPurchaseTotal);
+  $('#purchaseForm').addEventListener('submit', (event) => {
+    event.preventDefault(); const form = event.currentTarget; const product = productById.get(form.elements.productId.value); const supplierId = form.elements.supplierId.value;
+    if (!product || !supplierById(supplierId)) return;
+    const now = new Date(); const iso = now.toISOString().slice(0, 10); const nextNumber = Math.max(318, ...data.purchases.map((item) => Number(item.id.split('-')[1]))) + 1;
+    const order = { id: `OC-${String(nextNumber).padStart(5, '0')}`, supplierId, createdAt: iso, dueAt: new Date(now.getTime() + 7 * 86400000).toISOString().slice(0, 10), status: 'Pendiente', lines: [{ productId: product.id, qty: Math.max(1, Number(form.elements.qty.value)), received: 0, unitCost: Math.max(0, Number(form.elements.unitCost.value)) }] };
+    data.purchases.unshift(order); form.reset(); $('#purchaseFormDialog').close(); renderPurchases(); renderFinance(); announce(`${order.id} creada como borrador local.`);
+  });
+  $('#businessSettingsForm').addEventListener('submit', (event) => {
+    event.preventDefault(); const form = event.currentTarget;
+    for (const key of Object.keys(data.settings.business)) data.settings.business[key] = form.elements[key].value.trim();
+    $('#settingsSaveState').textContent = 'Guardado en esta sesión'; announce('Datos del negocio actualizados en la maqueta.');
+  });
+  $('#operationSettingsForm').addEventListener('submit', (event) => {
+    event.preventDefault(); const form = event.currentTarget;
+    data.settings.operation.lowStock = Math.max(0, Number(form.elements.lowStock.value || 0));
+    data.settings.operation.allowNegativeStock = form.elements.allowNegativeStock.checked;
+    data.settings.operation.requireOpenShift = form.elements.requireOpenShift.checked;
+    data.lowStockThreshold = data.settings.operation.lowStock; renderInventory(); renderHome();
+    $('#settingsSaveState').textContent = 'Guardado en esta sesión'; announce('Reglas de operación actualizadas en la maqueta.');
+  });
+  function showPurchaseDetail(id) {
+    const order = data.purchases.find((item) => item.id === id); if (!order) return;
+    activePurchaseId = id;
+    const supplier = supplierById(order.supplierId);
+    const lines = order.lines.map((line) => `<tr><td>${escapeHTML(productById.get(line.productId)?.name || line.productId)}</td><td class="numeric">${line.qty}</td><td class="numeric">${line.received}</td><td class="numeric">${currency.format(line.unitCost)}</td><td class="numeric">${currency.format(line.qty * line.unitCost)}</td></tr>`).join('');
+    $('#purchaseDetailTitle').textContent = order.id;
+    $('#purchaseDetailContent').innerHTML = `<p class="dialog-intro">${escapeHTML(supplier?.companyName || 'Proveedor')} · creada ${dateShort(order.createdAt)} · entrega prevista ${dateShort(order.dueAt)}</p><div class="table-scroll"><table class="data-table"><thead><tr><th>Producto</th><th class="numeric">Pedidas</th><th class="numeric">Recibidas</th><th class="numeric">Costo unitario</th><th class="numeric">Total</th></tr></thead><tbody>${lines}</tbody></table></div><div class="purchase-detail-total"><span>${statusMark(order.status)}</span><strong>${currency.format(purchaseTotal(order))}</strong></div>`;
+    $('#confirmPurchaseReceipt').hidden = order.status === 'Recibida';
+    $('#purchaseDetailDialog').showModal();
+  }
+
   function refreshDerivedProduct(product) {
     product.variants = product.variantDetails?.length || product.sizes.length;
     product.available = product.stock.reduce((total, value) => total + Number(value || 0), 0);
@@ -454,6 +615,8 @@
     posScreen.hidden = true;
     appRoot.hidden = false;
     document.body.classList.remove('in-pos');
+    const activeView = $('.screen-view[data-view="' + name + '"]');
+    if (activeView) activeView.parentElement.prepend(activeView);
     $$('.screen-view').forEach((view) => { view.hidden = view.dataset.view !== name; });
     $$('.nav-item').forEach((item) => {
       const active = item.dataset.screen === name && (!item.dataset.taxonomyTab || item.dataset.taxonomyTab === taxonomyKind);
@@ -472,6 +635,10 @@
     if (name === 'catalog') renderCatalog();
     if (name === 'inventory') renderInventory();
     if (name === 'sales') renderSales();
+    if (name === 'purchases') renderPurchases();
+    if (name === 'finance') renderFinance();
+    if (name === 'reports') renderReport();
+    if (name === 'settings') renderSettings();
   }
 
   function updateReview() {
@@ -499,6 +666,37 @@
     if (!target) return;
     if (target.dataset.close) { $('#' + target.dataset.close).close(); return; }
     if (target.dataset.taxonomyTab) { setTaxonomyTab(target.dataset.taxonomyTab); if (target.dataset.screen === 'taxonomy') switchScreen('taxonomy'); return; }
+    if (target.dataset.financeTab) {
+      $$('[data-finance-tab]').forEach((tab) => tab.setAttribute('aria-selected', String(tab === target)));
+      $$('[data-finance-view]').forEach((view) => { view.hidden = view.dataset.financeView !== target.dataset.financeTab; }); return;
+    }
+    if (target.dataset.reportTab) { reportState.tab = target.dataset.reportTab; renderReport(); return; }
+    if (target.dataset.settingsTab) {
+      $$('[data-settings-tab]').forEach((tab) => tab.setAttribute('aria-selected', String(tab === target)));
+      $$('[data-settings-view]').forEach((view) => { view.hidden = view.dataset.settingsView !== target.dataset.settingsTab; }); return;
+    }
+    if (target.id === 'newPurchase') { renderNewPurchaseOptions(); $('#purchaseFormDialog').showModal(); return; }
+    if (target.dataset.purchaseView || target.dataset.purchaseReceive) { showPurchaseDetail(target.dataset.purchaseView || target.dataset.purchaseReceive); return; }
+    if (target.id === 'confirmPurchaseReceipt' && activePurchaseId) {
+      const order = data.purchases.find((item) => item.id === activePurchaseId);
+      if (order) { order.lines.forEach((line) => { line.received = line.qty; }); order.status = 'Recibida'; $('#purchaseDetailDialog').close(); renderPurchases(); renderFinance(); announce(`${order.id}: recepción completa registrada solo en la maqueta.`); }
+      return;
+    }
+    if (target.id === 'clearPurchaseFilters') { $('#purchaseSearch').value = ''; $('#purchaseStatusFilter').value = 'all'; renderPurchases(); return; }
+    if (target.id === 'reviewCashClose') {
+      const counted = Number($('#cashCounted').value);
+      if (!Number.isFinite(counted) || !$('#cashCounted').value) { announce('Ingresá el efectivo contado para comparar el arqueo.'); $('#cashCounted').focus(); return; }
+      const expected = data.finance.session.opening + data.finance.cashMovements.filter((item) => item.method === 'Efectivo').reduce((total, item) => total + item.amount, 0);
+      const delta = counted - expected;
+      $('#cashCloseTotals').insertAdjacentHTML('beforeend', `<div class="close-total-row close-counted-row"><span>Diferencia de arqueo</span><strong class="${delta === 0 ? '' : delta < 0 ? 'amount-negative' : 'amount-positive'}">${delta > 0 ? '+ ' : delta < 0 ? '− ' : ''}${currency.format(Math.abs(delta))}</strong></div>`);
+      announce(delta === 0 ? 'El arqueo coincide con el efectivo esperado.' : `Diferencia de arqueo: ${currency.format(Math.abs(delta))}.`); return;
+    }
+    if (target.id === 'newExpense' || target.id === 'newPayment') { announce('En el ERP esta acción abre el formulario completo de registro; esta vista de maqueta se centra en revisar los movimientos existentes.'); return; }
+    if (target.id === 'refreshInvoices') { announce('En una conexión real se consultaría el estado de los comprobantes en ARCA.'); return; }
+    if (target.dataset.invoiceView) { const invoice = data.finance.invoices.find((item) => item.id === target.dataset.invoiceView); $('#confirmTitle').textContent = invoice?.id || 'Comprobante'; $('#confirmMessage').textContent = `${invoice?.type || ''} · ${invoice?.customer || ''} · ${invoice ? currency.format(invoice.total) : ''} · Estado de ejemplo: ${invoice?.status || 'Sin datos'}.`; $('#productConfirmDialog').showModal(); return; }
+    if (target.id === 'financeExport') { exportFinanceView(); return; }
+    if (target.id === 'reportExport') { exportReportView(); return; }
+    if (target.dataset.integrationAction) { const integration = data.settings.integrations.find((item) => item.name === target.dataset.integrationAction); $('#confirmTitle').textContent = `Configuración · ${integration?.name || 'Integración'}`; $('#confirmMessage').textContent = `${integration?.detail || 'Revisá la conexión.'} Esta maqueta no contiene credenciales ni conecta servicios externos.`; $('#productConfirmDialog').showModal(); return; }
     if (target.id === 'newTaxonomy') { openTaxonomyForm(); return; }
     if (target.id === 'newSupplier') { openSupplierForm(); return; }
     if (target.dataset.supplierEdit) { openSupplierForm(data.taxonomy.suppliers.find((supplier) => supplier.id === target.dataset.supplierEdit)); return; }
@@ -770,11 +968,18 @@
 
   setTaxonomyTab(taxonomyKind);
   renderPriceLists();
-  renderHome(); renderCatalog(); renderInventory(); renderSales(); renderProducts(); renderCart();
+  renderHome(); renderCatalog(); renderInventory(); renderSales(); renderPurchases(); renderFinance(); renderReport(); renderSettings(); renderProducts(); renderCart();
   const demoScreen = new URLSearchParams(window.location.search).get('demo');
   if (demoScreen === 'price-lists') switchScreen('price-lists');
   if (demoScreen === 'taxonomy') { setTaxonomyTab(new URLSearchParams(window.location.search).get('tab') || 'categories'); switchScreen('taxonomy'); }
   if (demoScreen === 'suppliers') switchScreen('suppliers');
+  if (['purchases', 'finance', 'reports', 'settings'].includes(demoScreen)) switchScreen(demoScreen);
+  const demoTab = new URLSearchParams(window.location.search).get('tab');
+  if (demoScreen === 'finance' && ['cash', 'accounts', 'expenses', 'payments', 'invoices'].includes(demoTab)) $(`[data-finance-tab="${demoTab}"]`).click();
+  if (demoScreen === 'reports' && ['sales', 'purchases', 'stock', 'cash', 'tax'].includes(demoTab)) $(`[data-report-tab="${demoTab}"]`).click();
+  if (demoScreen === 'settings' && ['business', 'operation', 'integrations', 'people'].includes(demoTab)) $(`[data-settings-tab="${demoTab}"]`).click();
+  const demoPeriod = new URLSearchParams(window.location.search).get('period');
+  if (demoScreen === 'reports' && ['week', 'month', 'quarter'].includes(demoPeriod)) { reportState.period = demoPeriod; $('#reportPeriod').value = demoPeriod; renderReport(); }
   if (demoScreen === 'new-product') openProductEditor();
   if (demoScreen === 'bulk-prices') { openBulkPriceDialog(); $('#bulkPercentage').value = '10'; $('#bulkConfirmAll').checked = true; renderBulkPreview(); }
 })();

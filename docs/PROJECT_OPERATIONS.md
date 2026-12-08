@@ -4,6 +4,8 @@ Revisión estática: 2026-11-03, commit `9e93f46e`. No se ejecutaron tests, buil
 
 ## Desarrollo y comprobaciones
 
+El escaneo de comprobantes de compra usa OrcaRouter o Gemini desde Configuración → Escaneo de compras, con claves cifradas en `SystemSettings.integrations`. OrcaRouter usa `deepseek/deepseek-v4.1-flash-free`; convierte PDF a imágenes con Poppler (máximo 4 páginas) y requiere que la cuenta tenga acceso al nivel gratuito. Gemini usa `PURCHASE_SCAN_MODEL` (por defecto `gemini-3.5-flash-lite`) y `GEMINI_API_KEY` como fallback. Sin clave, el endpoint responde 503. El archivo se limita a 10 MB y no se conserva. Al desplegar sólo código en la instalación local, usar `SKIP_DB_SYNC=true` y recrear únicamente backend/web.
+
 Aplicaciones independientes; ejecutar comandos desde la carpeta indicada. PostgreSQL y Redis deben estar disponibles. Las instrucciones Linux de AGENTS.md corresponden al entorno Cloud; el checkout revisado está en Windows/PowerShell.
 
 ```powershell

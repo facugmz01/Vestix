@@ -12,6 +12,11 @@ Prototype navigable de las superficies operativas prioritarias propuestas para e
 - Alternancia de modo claro/oscuro en la barra superior, con preferencia guardada localmente en este navegador
 - POS de pantalla completa
 - Actividad reciente de ventas
+- Compras: órdenes abiertas, entregas próximas, recepción y borrador de orden
+- Caja y finanzas: turno activo y arqueo, saldos de cuenta, gastos, pagos y estado fiscal de comprobantes
+- Reportes: ventas, compras, stock, caja e impuestos con período y sucursal
+- Configuración: datos comerciales, reglas de operación, integraciones y usuarios
+- Módulos adicionales: promociones, colecciones, herramientas de precios, etiquetas y escáner QR; movimientos, transferencias, reservas, depósitos y ubicaciones; clientes, devoluciones, fidelización y gift cards; preparación de envíos y carriers; cuentas corrientes, auditoría, sincronización, respaldos, usuarios, roles, sucursales, cajas, notificaciones e integraciones.
 
 Se construyó como HTML, CSS y JavaScript independiente. No importa React, layouts, componentes, stores ni hojas de estilo de la aplicación existente. La base visual sigue la dirección **Framed Sheet** generada para Vestix: marco gris frío, hoja blanca, bordes finos, IBM Plex Sans y IBM Plex Mono para identificadores y columnas numéricas. La matriz talle/color es el elemento distintivo del dominio.
 
@@ -25,7 +30,9 @@ python -m http.server 4178
 
 Después visitar `http://localhost:4178`.
 
-Para revisar directamente ventanas específicas, usar `http://localhost:4178/?demo=new-product`, `http://localhost:4178/?demo=bulk-prices`, `http://localhost:4178/?demo=taxonomy&tab=attributes`, `http://localhost:4178/?demo=price-lists` o `http://localhost:4178/?demo=suppliers`.
+Para revisar directamente ventanas específicas, usar `http://localhost:4178/?demo=new-product`, `http://localhost:4178/?demo=bulk-prices`, `http://localhost:4178/?demo=taxonomy&tab=attributes`, `http://localhost:4178/?demo=price-lists`, `http://localhost:4178/?demo=suppliers`, `http://localhost:4178/?demo=purchases`, `http://localhost:4178/?demo=finance&tab=accounts`, `http://localhost:4178/?demo=finance&tab=expenses`, `http://localhost:4178/?demo=finance&tab=payments`, `http://localhost:4178/?demo=finance&tab=invoices`, `http://localhost:4178/?demo=reports&tab=stock` o `http://localhost:4178/?demo=settings&tab=integrations`.
+
+Las vistas ampliadas están agrupadas en cinco áreas del menú. Se puede abrir una directamente con `?demo=extended&module=transfers`, `?demo=extended&module=returns`, `?demo=extended&module=fulfillment`, `?demo=extended&module=users` o cualquier clave de módulo definida en `extended.js`.
 
 ## Interacciones incluidas
 
@@ -45,9 +52,16 @@ Para revisar directamente ventanas específicas, usar `http://localhost:4178/?de
 - Abrir el detalle de stock por talle desde la matriz y previsualizar ajustes locales con motivo y movimientos de ejemplo.
 - Importar CSV muestra la etapa de validación previa; la actualización masiva de precios conserva el patrón de filtros y vista previa.
 - La actualización masiva tiene recorrido propio: precio base o lista, categoría, marca, porcentaje positivo/negativo, redondeo, alcance, comparación actual/nuevo/diferencia y confirmación explícita para catálogo completo. Aplicar altera solo el estado local de la demostración.
+- Filtrar órdenes de compra por estado o proveedor; revisar cantidades, registrar una recepción completa local o crear un borrador con proveedor, producto, cantidad y costo.
+- Caja muestra apertura, ingresos y egresos; el arqueo compara el efectivo contado con el esperado sin confirmar un cierre. Cuentas, gastos, pagos y comprobantes tienen vistas separadas.
+- Cambiar el reporte entre ventas, compras, stock, caja e impuestos; seleccionar período y sucursal, revisar gráfico y desglose, y descargar un CSV sintético. Los cortes diario, mensual y trimestral usan series separadas de muestra.
+- Cambiar entre datos del negocio, reglas de operación, integraciones y usuarios; editar y guardar algunos valores solo durante la sesión. Las integraciones no realizan conexiones.
+- Explorar herramientas comerciales, control de stock, clientes, logística y administración avanzada; filtrar registros, revisar detalles, agregar registros de muestra y exportar CSV. El lector QR y las acciones operativas son simulaciones locales.
 
-Los importes, personas, operaciones y existencias de `data/demo-data.js` son **datos sintéticos para maqueta**. Los cambios en catálogos, productos y stock viven solo en memoria del navegador y se descartan al recargar. El archivo deriva totales de las líneas y contiene aserciones de consistencia; reemplazarlos por datos reales antes de conectar una API.
+Los importes, personas, órdenes, saldos, operaciones y existencias de `data/demo-data.js` y `extended.js` son **datos sintéticos para maqueta**. Las acciones de compra, recepción, arqueo, administración y configuración viven solo en memoria del navegador y se descartan al recargar. El archivo deriva totales de líneas; reemplazar estos datos y agregar contratos con el backend antes de presentar importes como reales.
 
-## Alcance visual
+## Dirección visual
 
-Las pantallas de compras, finanzas, reportes y configuración aparecen como destinos siguientes, pero no son maquetas de alta fidelidad en esta versión. El storefront público queda fuera de este prototipo inicial para mantener una dirección editorial separada del ERP.
+La ampliación conserva la dirección **Framed Sheet** (app sheet con seed `9812`): marco frío, hoja blanca, IBM Plex Sans y IBM Plex Mono para cifras e identificadores; sin alterar el color ni la tipografía. Las pantallas responden una pregunta operativa: qué órdenes requieren seguimiento, cuánto efectivo debería haber, qué vencimientos siguen abiertos, cómo cambió cada indicador y dónde se actualizan los datos del negocio. Como elemento propio se mantiene la matriz talle/color junto al catálogo y el inventario, con proveedores y órdenes como contexto de abastecimiento.
+
+El storefront público queda fuera de este prototipo inicial para mantener una dirección editorial separada del ERP. Los datos de compra, finanzas, reportes, ARCA, usuarios e integraciones deben sustituirse o conectarse al sistema real antes de producción.

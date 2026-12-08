@@ -11,6 +11,39 @@ import { StorefrontSearchBar } from '@/components/storefront';
 import clsx from 'clsx';
 import styles from './StorefrontLayout.module.css';
 
+function trackStorefrontPage(path: string) {
+  try {
+    const visitorKey = 'vestix:store-analytics:visitor';
+    let visitorId = sessionStorage.getItem(visitorKey);
+    if (!visitorId) {
+      visitorId = crypto.randomUUID();
+      sessionStorage.setItem(visitorKey, visitorId);
+    }
+    const productId = path.match(/\/product\/([^/?]+)/)?.[1];
+    const base = String(apiClientBase()).replace(/\/$/, '');
+    const events = productId ? ['storefront_visit', 'product_view'] : ['storefront_visit'];
+    for (const type of events) {
+      const eventKey = `vestix:store-analytics:${type}:${type === 'product_view' ? productId : 'session'}`;
+      if (sessionStorage.getItem(eventKey)) continue;
+      sessionStorage.setItem(eventKey, '1');
+      const body = JSON.stringify({ visitorId, type, productId, referrer: document.referrer });
+      void fetch(`${base}/storefront/analytics`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: true,
+        credentials: 'omit',
+      }).catch(() => undefined);
+    }
+  } catch {
+    // Analytics is best-effort and never affects storefront navigation.
+  }
+}
+
+function apiClientBase() {
+  return import.meta.env.VITE_API_BASE || '/api';
+}
+
 export default function StorefrontLayout() {
   const totalItems = useCartStore(s => s.totalItems());
   const prefix = storePrefix();
@@ -18,6 +51,10 @@ export default function StorefrontLayout() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const isCatalogRoute = location.pathname === prefix || location.pathname === `${prefix}/`;
+
+  useEffect(() => {
+    trackStorefrontPage(`${location.pathname}${location.search}`);
+  }, [location.pathname, location.search]);
 
   const { data: settings, isLoading } = useQuery({
     queryKey: ['storefrontSettings', prefix],
