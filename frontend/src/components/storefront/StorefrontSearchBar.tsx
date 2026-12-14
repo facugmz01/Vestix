@@ -100,9 +100,10 @@ export function StorefrontSearchBar({
     }
 
     if (syncUrl) {
+      const catalogPath = prefix || '/';
       const target = sanitized
-        ? `${prefix}/?search=${encodeURIComponent(sanitized)}`
-        : `${prefix}/`;
+        ? `${catalogPath}?search=${encodeURIComponent(sanitized)}`
+        : catalogPath;
       navigate(target);
     }
   }, [onSearchSubmit, prefix, navigate, syncUrl]);
@@ -126,9 +127,8 @@ export function StorefrontSearchBar({
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!showDropdownPanel) {
-      if (e.key === 'Enter') {
-        handleSubmit(e);
-      }
+      // Let the form's submit handler process Enter. Handling it here as well
+      // can trigger the same navigation twice when the suggestions are closed.
       return;
     }
 
@@ -162,7 +162,7 @@ export function StorefrontSearchBar({
     if (onSearchSubmit) {
       onSearchSubmit('');
     } else if (syncUrl && urlQuery) {
-      navigate(`${prefix}/`);
+      navigate(prefix || '/');
     }
   };
 

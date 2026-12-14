@@ -6,6 +6,7 @@ import {
   SalesSummaryReport,
   TopSellingVariant,
   CogsReport,
+  HourlySalesBucket,
 } from './models/report.model';
 import { REVENUE_ELIGIBLE_STATUSES } from './report.constants';
 
@@ -137,6 +138,48 @@ export class SalesReportService {
       byPaymentMethod,
       byChannel,
     };
+  }
+
+  /** Returns real per-hour sales for the operational dashboard, using Argentina local time. */
+  async getHourlySales(filter: DateRangeFilter): Promise<HourlySalesBucket[]> {
+    const branchCondition = filter.branchId
+      ? Prisma.sql`AND so."branchId" = ${filter.branchId}`
+      : Prisma.empty;
+
+    const rows = await this.prisma.$queryRaw<Array<{
+      hour: number;
+      revenue: number;
+      orders: number;
+      units: number;
+    }>>`
+      SELECT
+        DATE_PART('hour', so."createdAt" - INTERVAL '3 hours')::int AS hour,
+        COALESCE(SUM(so."grandTotal"), 0)::float AS revenue,
+        COUNT(*)::int AS orders,
+        COALESCE(SUM((
+          SELECT COALESCE(SUM(line.quantity), 0)
+          FROM "sales"."OrderLineItem" line
+          WHERE line."orderId" = so.id
+        )), 0)::int AS units
+      FROM "sales"."SaleOrder" so
+      WHERE so."createdAt" >= ${filter.from}
+        AND so."createdAt" <= ${filter.to}
+        AND so.status IN (${Prisma.join(REVENUE_ELIGIBLE_STATUSES)})
+        ${branchCondition}
+      GROUP BY hour
+      ORDER BY hour;
+    `;
+
+    const byHour = new Map((rows || []).map(row => [Number(row.hour), row]));
+    return Array.from({ length: 24 }, (_, hour) => {
+      const row = byHour.get(hour);
+      return {
+        hour,
+        revenue: Number(row?.revenue ?? 0),
+        orders: Number(row?.orders ?? 0),
+        units: Number(row?.units ?? 0),
+      };
+    });
   }
 
   /**

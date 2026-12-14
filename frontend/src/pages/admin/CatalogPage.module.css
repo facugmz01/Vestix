@@ -790,3 +790,123 @@
   from { opacity: 0; transform: scale(0.94); }
   to { opacity: 1; transform: scale(1); }
 }
+
+/* Redesign shell: products page follows the framed-sheet prototype. */
+.catalogRoot.redesignCatalogRoot { gap: 0; min-height: 100%; animation: none; }
+.redesignCatalog { display: flex; flex-direction: column; gap: 0; width: min(100%, 1440px); min-width: 0; margin: 0 auto; padding: 24px; color: var(--text-primary); }
+.redesignCatalogHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 22px; margin-bottom: 18px; }
+.redesignCatalogHeading { min-width: 0; }
+.redesignBreadcrumb { margin: 0 0 4px; color: var(--text-muted); font-size: 12px; }
+.redesignBreadcrumb span { color: var(--text-primary); }
+.redesignCatalogHeading h1 { margin: 0; color: var(--text-primary); font-size: 23px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
+.redesignSubtitle { margin: 5px 0 0; color: var(--text-secondary); font-size: 13px; }
+.redesignTitleActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
+.redesignTitleActions button, .redesignExportAction, .redesignClearFilters { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface); color: var(--text-primary); font: inherit; font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color .14s ease, border-color .14s ease, color .14s ease; }
+.redesignTitleActions button:hover, .redesignExportAction:hover, .redesignClearFilters:hover { background: var(--surface-1); border-color: var(--text-muted); }
+.redesignTitleActions button:focus-visible, .redesignExportAction:focus-visible, .redesignClearFilters:focus-visible, .redesignProductName:focus-visible, .redesignEditAction:focus-visible, .redesignActionMenu summary:focus-visible, .redesignTableFooter button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.redesignTitleActions button:disabled { opacity: .58; cursor: wait; }
+.redesignTitleActions .redesignPrimaryAction { border-color: var(--primary); background: var(--primary); color: var(--primary-ink); }
+.redesignTitleActions .redesignPrimaryAction:hover { filter: brightness(1.12); }
+.redesignCatalogSummary { display: flex; align-items: baseline; gap: 7px; min-height: 34px; margin: 0 0 10px; color: var(--text-secondary); font-size: 12px; }
+.redesignCatalogSummary strong { color: var(--text-primary); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.redesignCatalogSummary i { display: inline-block; width: 1px; height: 13px; flex: none; margin: 0 4px; background: var(--border-strong); }
+.redesignCatalogFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.redesignSearch { display: flex; align-items: center; gap: 8px; flex: 1 1 160px; min-width: 145px; height: 36px; padding: 0 10px; border: 1px solid var(--control); border-radius: 5px; background: var(--surface); color: var(--text-secondary); }
+.redesignSearch input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; }
+.redesignSearch input::placeholder { color: var(--text-muted); opacity: 1; }
+.redesignCatalogFilters select { flex: 1 1 124px; min-width: 112px; height: 36px; padding: 0 26px 0 9px; border: 1px solid var(--control); border-radius: 5px; background-color: var(--surface); color: var(--text-primary); font: inherit; font-size: 11px; text-overflow: ellipsis; }
+.redesignClearFilters { padding: 0 9px; border-color: transparent; background: transparent; color: var(--text-secondary); }
+.redesignExportAction { flex: 0 0 auto; }
+.redesignProductTablePanel { min-width: 0; overflow: visible; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.redesignTableScroll { width: 100%; overflow-x: auto; border-radius: 8px 8px 0 0; scrollbar-width: thin; }
+.redesignProductTable { width: 100%; min-width: 790px; border-collapse: collapse; font-size: 12px; }
+.redesignProductTable th { height: 39px; padding: 0 13px; border-bottom: 1px solid var(--border); color: var(--text-secondary); text-align: left; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.redesignProductTable td { height: 59px; padding: 7px 13px; border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); color: var(--text-primary); vertical-align: middle; white-space: nowrap; }
+.redesignProductTable tbody tr:last-child td { border-bottom: 0; }
+.redesignProductTable tbody tr:hover td { background: var(--surface-1); }
+.redesignProductTable th:first-child, .redesignProductTable td:first-child { min-width: 210px; }
+.redesignProductTable th:nth-child(2), .redesignProductTable td:nth-child(2) { min-width: 105px; }
+.redesignProductTable th:nth-child(3), .redesignProductTable td:nth-child(3), .redesignProductTable th:nth-child(4), .redesignProductTable td:nth-child(4), .redesignProductTable th:nth-child(6), .redesignProductTable td:nth-child(6) { min-width: 100px; }
+.redesignProductTable th:last-child, .redesignProductTable td:last-child { min-width: 112px; }
+.redesignNumeric { text-align: right !important; font-variant-numeric: tabular-nums; }
+.redesignProductCell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.redesignSwatch { width: 12px; height: 12px; flex: none; border: 1px solid color-mix(in srgb, var(--text-primary) 14%, transparent); border-radius: 50%; }
+.redesignProductThumbnail { position: relative; display: grid; width: 40px; height: 40px; flex: none; place-items: center; overflow: hidden; padding: 0; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-1); color: var(--text-muted); cursor: zoom-in; }
+.redesignProductThumbnail:hover { border-color: var(--accent); }
+.redesignProductThumbnailImage { display: block; width: 100%; height: 100%; object-fit: cover; }
+.redesignProductThumbnail > span { position: absolute; right: 2px; bottom: 2px; min-width: 15px; padding: 1px 3px; border-radius: 3px; background: rgba(0, 0, 0, .75); color: #fff; font-size: 9px; line-height: 1.3; text-align: center; }
+.redesignProductCopy { display: grid; min-width: 0; gap: 2px; }
+.redesignProductName { max-width: 260px; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--text-primary); text-align: left; text-overflow: ellipsis; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.redesignProductName:hover { text-decoration: underline; text-underline-offset: 2px; }
+.redesignProductCopy small { max-width: 260px; overflow: hidden; color: var(--text-secondary); text-overflow: ellipsis; font-size: 11px; }
+.redesignStatus { display: inline-flex; align-items: center; gap: 7px; color: var(--positive); font-size: 11px; }
+.redesignStatus i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.redesignStatusDraft { color: var(--warning); }
+.redesignStatusInactive { color: var(--text-secondary); }
+.redesignRowActions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.redesignEditAction { min-width: 48px; min-height: 36px; padding: 0 4px; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 11px; cursor: pointer; }
+.redesignEditAction:hover { text-decoration: underline; text-underline-offset: 2px; }
+.redesignActionMenu { position: relative; display: inline-flex; }
+.redesignActionMenu summary { display: grid; width: 34px; height: 36px; place-items: center; border-radius: 4px; color: var(--text-secondary); cursor: pointer; list-style: none; }
+.redesignActionMenu summary::-webkit-details-marker { display: none; }
+.redesignActionMenu summary:hover { background: var(--surface-1); color: var(--text-primary); }
+.redesignActionPopover { position: absolute; z-index: 8; top: calc(100% + 4px); right: 0; display: grid; min-width: 184px; padding: 4px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); box-shadow: var(--shadow-lg); }
+.redesignActionPopover button { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 0 9px; border: 0; border-radius: 4px; background: transparent; color: var(--text-primary); text-align: left; font: inherit; font-size: 12px; cursor: pointer; }
+.redesignActionPopover button:hover { background: var(--surface-1); }
+.redesignActionPopover .redesignDeleteAction { color: var(--negative); }
+.redesignMobileProducts { display: none; }
+.redesignTableFooter { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 47px; padding: 6px 12px; border-top: 1px solid var(--border); color: var(--text-secondary); font-size: 11px; }
+.redesignTableFooter > div { display: flex; gap: 6px; }
+.redesignTableFooter button { min-height: 34px; padding: 0 11px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--text-primary); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.redesignTableFooter button:hover:not(:disabled) { background: var(--surface-1); }
+.redesignTableFooter button:disabled { color: var(--text-disabled); cursor: not-allowed; opacity: .65; }
+.redesignEmpty { padding: 28px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-secondary); font-size: 13px; text-align: center; }
+
+@media (max-width: 1120px) {
+  .redesignCatalog { padding: 20px; }
+  .redesignCatalogHeader { flex-direction: column; gap: 14px; }
+  .redesignTitleActions { justify-content: flex-start; }
+  .redesignSearch { flex: 1 1 220px; }
+}
+@media (max-width: 760px) {
+  .redesignCatalog { padding: 17px 15px 22px; }
+  .redesignCatalogHeader { margin-bottom: 14px; }
+  .redesignTitleActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 7px; }
+  .redesignTitleActions button { width: 100%; min-height: 42px; padding: 5px 8px; white-space: normal; text-align: center; line-height: 1.2; }
+  .redesignTitleActions .redesignPrimaryAction { grid-column: 1 / -1; grid-row: 1; }
+  .redesignCatalogSummary { flex-wrap: wrap; font-size: 11px; }
+  .redesignCatalogFilters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .redesignSearch { grid-column: 1 / -1; width: 100%; min-width: 0; }
+  .redesignCatalogFilters select { width: 100%; min-width: 0; font-size: 11px; }
+  .redesignClearFilters, .redesignExportAction { width: 100%; min-height: 42px; }
+  .redesignTableScroll { display: none; }
+  .redesignMobileProducts { display: grid; }
+  .redesignMobileProduct { min-width: 0; padding: 13px 12px 9px; border-bottom: 1px solid var(--border); }
+  .redesignMobileProduct:last-child { border-bottom: 0; }
+  .redesignMobileProductTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .redesignMobileProductTop .redesignProductCell { flex: 1; min-width: 0; }
+  .redesignProductThumbnail { width: 44px; height: 44px; }
+  .redesignMobileProductTop .redesignProductName, .redesignMobileProductTop .redesignProductCopy small { max-width: min(54vw, 280px); }
+  .redesignMobileProductTop .redesignStatus { flex: none; margin-top: 1px; font-size: 10px; }
+  .redesignMobileProductDetails { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 10px; margin: 11px 0 5px 22px; color: var(--text-secondary); font-size: 11px; }
+  .redesignMobileProductDetails strong { color: var(--text-primary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .redesignMobilePrices { display: grid; grid-column: 1 / -1; gap: 4px; padding-top: 5px; border-top: 1px solid var(--border); }
+  .redesignMobilePrices > div { display: flex; justify-content: space-between; gap: 10px; }
+  .redesignMobilePrices > div > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .redesignMobilePrices > div > strong { flex: none; }
+  .redesignMobileProductActions { display: flex; justify-content: flex-end; margin-top: 1px; }
+  .redesignRowActions { gap: 6px; }
+  .redesignEditAction, .redesignActionMenu summary { min-height: 40px; }
+  .redesignTableFooter { align-items: center; gap: 8px; padding: 8px 10px; }
+  .redesignTableFooter button { min-height: 40px; padding: 0 9px; }
+  .redesignTableFooter > span { font-size: 10px; }
+}
+@media (max-width: 380px) {
+  .redesignCatalog { padding-right: 11px; padding-left: 11px; }
+  .redesignCatalogHeading h1 { font-size: 21px; }
+  .redesignTitleActions { grid-template-columns: minmax(0, 1fr); }
+  .redesignTitleActions .redesignPrimaryAction { grid-column: auto; grid-row: auto; }
+  .redesignCatalogSummary { column-gap: 5px; }
+  .redesignCatalogFilters { gap: 6px; }
+  .redesignClearFilters, .redesignExportAction { padding: 0 6px; font-size: 10px; }
+}

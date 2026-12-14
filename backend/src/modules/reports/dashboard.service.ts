@@ -32,9 +32,11 @@ export class DashboardService {
 
     const [
       todaySales,
+      hourlySales,
       monthSales,
       topSellers,
       lowStockAlerts,
+      lowStockSizeRun,
       pendingOrders,
       todayPurchases,
       monthPurchases,
@@ -42,11 +44,14 @@ export class DashboardService {
       monthCash,
       cashAccounts,
       supplierDebtAgg,
+      openCashShift,
     ] = await Promise.all([
       this.salesReport.getSalesSummary({ from: today.from, to: today.to, branchId }),
+      this.salesReport.getHourlySales({ from: today.from, to: today.to, branchId }),
       this.salesReport.getSalesSummary({ from: month.from, to: month.to, branchId }),
       this.salesReport.getTopSellers({ from: month.from, to: month.to, branchId }, 5),
       this.stockReport.getLowStockAlerts(branchId),
+      this.stockReport.getLowStockSizeRun(branchId),
       this.prisma.saleOrder.count({
         where: {
           status: { notIn: [...NON_PENDING_ORDER_STATUSES] },
@@ -68,6 +73,13 @@ export class DashboardService {
       this.prisma.supplier.aggregate({
         _sum: { balance: true },
       }),
+      this.prisma.cashShift.findFirst({
+        where: {
+          status: 'OPEN',
+          ...(branchId ? { cashRegister: { branchId } } : {}),
+        },
+        select: { id: true },
+      }),
     ]);
 
     const monthCogsResolved = await this.salesReport.getCogsReport(
@@ -80,11 +92,14 @@ export class DashboardService {
     this.logger.log(`[Dashboard] Resolved in ${Date.now() - t0}ms${branchId ? ` (branch: ${branchId})` : ''}`);
 
     return {
-      generatedAt: today.to,
+      generatedAt: new Date(),
       today: {
         revenue: todaySales.netRevenue,
         orders: todaySales.totalOrders,
         avgOrderValue: todaySales.averageOrderValue,
+        units: hourlySales.reduce((sum, bucket) => sum + bucket.units, 0),
+        hourlySales,
+        openCashShift: !!openCashShift,
         cashInDrawers,
         purchasesTotal: todayPurchases.totalAmount,
         supplierPayments: todayCash.totalExpenses,
@@ -103,6 +118,7 @@ export class DashboardService {
       supplierPayableBalance: supplierDebtAgg._sum.balance || 0,
       topSellers,
       lowStockAlerts,
+      lowStockSizeRun,
       pendingOrders,
     };
   }

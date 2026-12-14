@@ -4,6 +4,7 @@ import { PrismaService } from '../../core/prisma/prisma.service';
 import {
   StockValuationReport,
   LowStockAlert,
+  LowStockSizeRun,
 } from './models/report.model';
 
 const DEFAULT_REORDER_POINT = 5;
@@ -127,5 +128,91 @@ export class StockReportService {
       availableQuantity: Number(r.availableQuantity),
       reorderPoint: Number(r.reorderPoint),
     }));
+  }
+
+  /** Selects one product-color with low sizes and returns its complete size run. */
+  async getLowStockSizeRun(branchId?: string): Promise<LowStockSizeRun | null> {
+    const warehouseCondition = branchId
+      ? Prisma.sql`AND sl."warehouseId" IN (
+          SELECT w.id FROM "core"."Warehouse" w WHERE w."branchId" = ${branchId}
+        )`
+      : Prisma.empty;
+
+    const rows = await this.prisma.$queryRaw<Array<{
+      productId: string;
+      productName: string;
+      color: string | null;
+      warehouseName: string | null;
+      branchName: string | null;
+      variantId: string;
+      sku: string;
+      size: string;
+      availableQuantity: number;
+      reorderPoint: number;
+    }>>`
+      WITH variant_stock AS (
+        SELECT
+          pv."productId",
+          COALESCE(p.name, 'Producto') AS "productName",
+          pv.color,
+          pv.id AS "variantId",
+          pv.sku,
+          pv.size,
+          COALESCE(SUM(sl."availableQuantity"), 0)::int AS "availableQuantity",
+          ${DEFAULT_REORDER_POINT}::int AS "reorderPoint",
+          MAX(w.name) AS "warehouseName",
+          MAX(b.name) AS "branchName"
+        FROM "catalog"."ProductVariant" pv
+        LEFT JOIN "catalog"."Product" p ON p.id = pv."productId"
+        LEFT JOIN "inventory"."StockLevel" sl
+          ON sl."variantId" = pv.id ${warehouseCondition}
+        LEFT JOIN "core"."Warehouse" w ON w.id = sl."warehouseId"
+        LEFT JOIN "core"."Branch" b ON b.id = w."branchId"
+        WHERE pv."isActive" = true AND pv.size IS NOT NULL
+        GROUP BY pv."productId", p.name, pv.color, pv.id, pv.sku, pv.size
+      ), candidates AS (
+        SELECT "productId", "productName", color
+        FROM variant_stock
+        GROUP BY "productId", "productName", color
+        HAVING COUNT(*) FILTER (WHERE "availableQuantity" <= "reorderPoint") > 0
+        ORDER BY
+          COUNT(*) FILTER (WHERE "availableQuantity" <= "reorderPoint") DESC,
+          COUNT(*) DESC,
+          "productName" ASC
+        LIMIT 1
+      )
+      SELECT
+        v."productId", v."productName", v.color, v."warehouseName", v."branchName",
+        v."variantId", v.sku, v.size, v."availableQuantity", v."reorderPoint"
+      FROM variant_stock v
+      INNER JOIN candidates c
+        ON c."productId" = v."productId"
+        AND c.color IS NOT DISTINCT FROM v.color
+      ORDER BY
+        CASE UPPER(v.size)
+          WHEN 'XXS' THEN 1 WHEN 'XS' THEN 2 WHEN 'S' THEN 3 WHEN 'M' THEN 4
+          WHEN 'L' THEN 5 WHEN 'XL' THEN 6 WHEN 'XXL' THEN 7 WHEN 'XXXL' THEN 8
+          ELSE 20
+        END,
+        v.size
+      LIMIT 5;
+    `;
+
+    if (!rows?.length) return null;
+    const first = rows[0];
+    return {
+      productId: first.productId,
+      productName: first.productName,
+      color: first.color,
+      warehouseName: first.warehouseName,
+      branchName: first.branchName,
+      variants: rows.map(row => ({
+        variantId: row.variantId,
+        sku: row.sku,
+        size: row.size,
+        availableQuantity: Number(row.availableQuantity),
+        reorderPoint: Number(row.reorderPoint),
+      })),
+    };
   }
 }

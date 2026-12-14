@@ -52,9 +52,36 @@ export interface LowStockAlert {
   variantId: string;
   sku: string;
   name: string;
+  productId?: string;
+  size?: string | null;
+  color?: string | null;
   branchId: string;
   availableQuantity: number;
   reorderPoint: number; // When qty falls below this, trigger alert
+}
+
+export interface HourlySalesBucket {
+  hour: number;
+  revenue: number;
+  orders: number;
+  units: number;
+}
+
+export interface SizeRunVariant {
+  variantId: string;
+  sku: string;
+  size: string;
+  availableQuantity: number;
+  reorderPoint: number;
+}
+
+export interface LowStockSizeRun {
+  productId: string;
+  productName: string;
+  color: string | null;
+  warehouseName: string | null;
+  branchName: string | null;
+  variants: SizeRunVariant[];
 }
 
 // ─── COGS REPORT SHAPES ──────────────────────────────────────────────────────
@@ -75,6 +102,9 @@ export interface DashboardSummary {
     revenue: number;
     orders: number;
     avgOrderValue: number;
+    units: number;
+    hourlySales: HourlySalesBucket[];
+    openCashShift: boolean;
     /** Saldo real de cuentas CASH activas (tesorería) */
     cashInDrawers: number;
     /** Compras creadas hoy (total facturado) */
@@ -97,5 +127,6 @@ export interface DashboardSummary {
   supplierPayableBalance: number;
   topSellers: TopSellingVariant[];
   lowStockAlerts: LowStockAlert[];
+  lowStockSizeRun: LowStockSizeRun | null;
   pendingOrders: number;   // E-commerce orders not yet shipped
 }

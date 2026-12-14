@@ -14,6 +14,7 @@ import {
   Lock,
   ShieldCheck,
   ChevronDown,
+  PanelsTopLeft,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useBreadcrumbs } from '@/navigation/useBreadcrumbs';
@@ -23,6 +24,7 @@ import { authApi } from '@/api/auth.api';
 import { treasuryApi } from '@/api/treasury.api';
 import { SyncStatusIndicator } from '@/features/offline/components/SyncStatusIndicator';
 import { useThemeStore } from '@/store/theme.store';
+import { useInterfaceStore } from '@/store/interface.store';
 import { SidebarTrigger } from './SidebarTrigger';
 import { ROLE_LABELS } from '@/rbac/permissions';
 import { formatCurrency } from '@/utils/formatCurrency';
@@ -33,6 +35,7 @@ export function TopBar() {
   const user = useAuthStore((s) => s.user);
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const { theme, toggleTheme } = useThemeStore();
+  const setInterfaceVersion = useInterfaceStore((s) => s.setVersion);
   const openSearch = useGlobalSearchStore((s) => s.open);
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -132,6 +135,17 @@ export function TopBar() {
 
         <SyncStatusIndicator />
 
+        <button
+          type="button"
+          className={styles.interfaceSwitch}
+          onClick={() => setInterfaceVersion('redesign')}
+          aria-label="Usar nueva interfaz"
+          title="Usar nueva interfaz"
+        >
+          <PanelsTopLeft size={15} aria-hidden="true" />
+          <span>Nueva interfaz</span>
+        </button>
+
         {/* Global Search Trigger (Ctrl+K) */}
         <button
           type="button"
@@ -211,6 +225,16 @@ export function TopBar() {
                 <ShieldCheck size={15} />
                 <span>Seguridad y MFA</span>
               </Link>
+
+              <button
+                type="button"
+                className={styles.dropdownItem}
+                role="menuitem"
+                onClick={() => { setMenuOpen(false); setInterfaceVersion('redesign'); }}
+              >
+                <PanelsTopLeft size={15} />
+                <span>Probar nueva interfaz (beta)</span>
+              </button>
 
               <div className={styles.dropdownDivider} />
 

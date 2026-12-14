@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
   TrendingUp, ShoppingBag, Package, Wallet,
@@ -22,6 +23,10 @@ import { CashReportPanel }      from '@/features/reports/components/CashReportPa
 import { useDashboard }         from '@/features/reports/hooks/useDashboard';
 import { useDashboardFilters }  from '@/features/reports/hooks/useDashboardFilters';
 import { OnboardingQuickStart } from '@/components/dashboard/OnboardingQuickStart';
+import { useInterfaceStore } from '@/store/interface.store';
+import { useAuthStore } from '@/store/auth.store';
+import { branchesApi } from '@/api/branches.api';
+import { queryKeys } from '@/api/queryKeys';
 import styles from './ReportsPage.module.css';
 
 type ReportTab = 'overview' | 'sales' | 'stock' | 'purchases' | 'cash';
@@ -107,10 +112,184 @@ function OverviewTab({ branchId, onTabChange }: { branchId?: string; onTabChange
   );
 }
 
+type HomeMetric = 'revenue' | 'orders' | 'units';
+
+function getCurrentArgentinaHour() {
+  return Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    hour: '2-digit',
+    hour12: false,
+  }).format(new Date()));
+}
+
+function HourlySalesChart({ metric, buckets }: { metric: HomeMetric; buckets: { hour: number; revenue: number; orders: number; units: number }[] }) {
+  const currentHour = getCurrentArgentinaHour();
+  const endHour = Math.min(23, Math.max(14, currentHour));
+  const valuesByHour = new Map(buckets.map(bucket => [bucket.hour, bucket]));
+  const points = Array.from({ length: endHour - 8 }, (_, index) => {
+    const hour = index + 9;
+    const row = valuesByHour.get(hour);
+    return { hour, value: row?.[metric] ?? 0 };
+  });
+  const values = points.map(point => point.value);
+  const rawMax = Math.max(0, ...values);
+  const stepBase = rawMax > 0 ? 10 ** Math.floor(Math.log10(rawMax / 3)) : 1;
+  const step = rawMax > 0 ? Math.ceil(rawMax / (stepBase * 3)) * stepBase : 1;
+  const chartMax = step * 3;
+  const width = 640;
+  const height = 164;
+  const left = metric === 'revenue' ? 82 : 54;
+  const right = 12;
+  const top = 12;
+  const bottom = 26;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const xAt = (index: number) => points.length <= 1 ? left + plotWidth / 2 : left + (index / (points.length - 1)) * plotWidth;
+  const yAt = (value: number) => top + plotHeight - (chartMax > 0 ? value / chartMax : 0) * plotHeight;
+  const polyline = points.map((point, index) => `${xAt(index)},${yAt(point.value)}`).join(' ');
+  const fmt = metric === 'revenue'
+    ? (value: number) => formatCurrency(value).replace(',00', '')
+    : (value: number) => Math.round(value).toLocaleString('es-AR');
+
+  return (
+    <svg className={styles.salesChart} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${metric === 'revenue' ? 'Ventas' : metric === 'orders' ? 'Operaciones' : 'Unidades'} por hora`} preserveAspectRatio="none">
+      {[3, 2, 1, 0].map(tick => {
+        const value = step * tick;
+        const y = yAt(value);
+        return <g key={tick}>
+          <line x1={left} x2={width - right} y1={y} y2={y} className={styles.chartGridLine} />
+          <text x={left - 8} y={y + 3} textAnchor="end" className={styles.chartAxisLabel}>{fmt(value)}</text>
+        </g>;
+      })}
+      {points.length > 1 && <polyline points={polyline} className={styles.chartLine} />}
+      {points.map((point, index) => <text key={point.hour} x={xAt(index)} y={height - 5} textAnchor="middle" className={styles.chartAxisLabel}>{String(point.hour).padStart(2, '0')}:00</text>)}
+    </svg>
+  );
+}
+
+function RedesignHome({ branchId }: { branchId?: string }) {
+  const navigate = useNavigate();
+  const { dashboard, isLoading, isError, refetch } = useDashboard(branchId, true);
+  const [metric, setMetric] = useState<HomeMetric>('revenue');
+  const { data: branchResponse } = useQuery({
+    queryKey: queryKeys.branches.all(),
+    queryFn: () => branchesApi.getBranches({ pageSize: 100 }),
+    staleTime: 1000 * 60 * 10,
+  });
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'F9') {
+        event.preventDefault();
+        navigate('/pos');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [navigate]);
+
+  if (isLoading) return <div className={styles.homeSkeleton} aria-label="Cargando operación de hoy"><div /><div /></div>;
+  if (isError) return <ErrorState message="No se pudieron cargar los datos de hoy." onRetry={refetch} />;
+  if (!dashboard) return <EmptyState message="No hay datos disponibles para el día de hoy." icon={<AlertCircle size={32} />} />;
+
+  const money = (value?: number) => value == null ? '—' : formatCurrency(value);
+  const alerts = dashboard.lowStockAlerts ?? [];
+  const sizeRun = dashboard.lowStockSizeRun;
+  const branchName = branchResponse?.data?.find(branch => branch.id === branchId)?.name;
+  const locationLabel = branchName || (branchId ? 'Sucursal activa' : 'Casa central');
+  const updatedAt = new Date(dashboard.generatedAt);
+  const updatedLabel = Number.isNaN(updatedAt.getTime()) ? '' : updatedAt.toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit' });
+  const todayLabel = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const unitTotal = dashboard.today?.units ?? (dashboard.today?.hourlySales ?? []).reduce((sum, bucket) => sum + bucket.units, 0);
+  const pendingOrders = dashboard.pendingOrders ?? 0;
+  const supplierBalance = dashboard.supplierPayableBalance ?? 0;
+  const queueCount = pendingOrders + alerts.length + (supplierBalance > 0 ? 1 : 0);
+  const lowQuantities = alerts.map(alert => alert.availableQuantity);
+  const lowRange = lowQuantities.length ? `${Math.min(...lowQuantities)}–${Math.max(...lowQuantities)}` : '0';
+  const sizeCells = Array.from({ length: 5 }, (_, index) => sizeRun?.variants[index] ?? null);
+
+  return (
+    <div className={styles.redesignHome}>
+      <header className={styles.homeHeading}>
+        <div className={styles.homeTitleCopy}>
+          <p className={styles.homeEyebrow}>Operación / <strong>Hoy</strong></p>
+          <h1>Operación de hoy</h1>
+          <p className={styles.homeSubtitle}>{locationLabel} · {todayLabel}{dashboard.today?.openCashShift != null ? ` · turno de caja ${dashboard.today.openCashShift ? 'abierto' : 'cerrado'}` : ''}</p>
+        </div>
+        <button type="button" className={styles.homePrimaryAction} onClick={() => navigate('/pos')}><span>Iniciar venta</span><kbd>F9</kbd></button>
+      </header>
+
+      <div className={styles.homeMainGrid}>
+        <section className={clsx(styles.homePanel, styles.salesPanel)} aria-labelledby="today-sales-title">
+          <header className={styles.homePanelHeading}>
+            <div><h2 id="today-sales-title">Ritmo de ventas</h2><p>{metric === 'revenue' ? `Importe por hora · ${locationLabel}` : `${metric === 'orders' ? 'Operaciones' : 'Unidades'} por hora · ${locationLabel}`}</p></div>
+            <span className={styles.freshness}>{updatedLabel ? `Actualizado ${updatedLabel}` : 'Actualizado recientemente'}</span>
+          </header>
+          <div className={styles.chartCopy}><span>{metric === 'revenue' ? 'Importe de ventas por hora · ARS' : `${metric === 'orders' ? 'Operaciones registradas' : 'Unidades vendidas'} por hora`}</span></div>
+          <HourlySalesChart metric={metric} buckets={dashboard.today?.hourlySales ?? []} />
+          <div className={styles.chartLegend}><span><i /> Hoy</span><span>09:00 <b>·</b> {`${Math.min(23, Math.max(14, getCurrentArgentinaHour())).toString().padStart(2, '0')}:00`}</span></div>
+          <div className={styles.salesTabs} role="tablist" aria-label="Métrica del gráfico">
+            <button type="button" role="tab" aria-selected={metric === 'revenue'} onClick={() => setMetric('revenue')}><span>Ventas</span><strong>{money(dashboard.today?.revenue)}</strong></button>
+            <button type="button" role="tab" aria-selected={metric === 'orders'} onClick={() => setMetric('orders')}><span>Operaciones</span><strong>{dashboard.today?.orders.toLocaleString('es-AR') ?? '—'}</strong></button>
+            <button type="button" role="tab" aria-selected={metric === 'units'} onClick={() => setMetric('units')}><span>Unidades</span><strong>{unitTotal.toLocaleString('es-AR')}</strong></button>
+          </div>
+        </section>
+
+        <section className={clsx(styles.homePanel, styles.workQueue)} aria-labelledby="home-queue-title">
+          <header className={styles.homePanelHeading}>
+            <div><h2 id="home-queue-title">Para resolver</h2><p>Tareas abiertas en esta sucursal</p></div>
+            <span className={styles.queueCount}>{queueCount} abiertas</span>
+          </header>
+          <button type="button" className={styles.homeQueueRow} onClick={() => navigate('/admin/delivery')}>
+            <span className={styles.queueIndicator} />
+            <span className={styles.queueCopy}><strong>{pendingOrders} pedidos por preparar</strong><small>{pendingOrders ? 'Prioridad: los más antiguos primero' : 'No hay pedidos pendientes de despacho'}</small></span>
+            <span className={styles.queueArrow} aria-hidden="true">→</span>
+          </button>
+          <button type="button" className={styles.homeQueueRow} onClick={() => navigate('/admin/inventory')}>
+            <span className={clsx(styles.queueIndicator, alerts.length > 0 && styles.queueIndicatorWarn)} />
+            <span className={styles.queueCopy}><strong>{alerts.length} variantes para revisar</strong><small>{alerts.length ? `Quedan ${lowRange} unidades disponibles` : 'No hay variantes bajo el punto de reposición'}</small></span>
+            <span className={styles.queueArrow} aria-hidden="true">→</span>
+          </button>
+          <button type="button" className={styles.homeQueueRow} onClick={() => navigate('/admin/finance/current-accounts')}>
+            <span className={styles.queueIndicator} />
+            <span className={styles.queueCopy}><strong>Deuda con proveedores</strong><small>{supplierBalance > 0 ? `Saldo pendiente · ${money(supplierBalance)}` : 'Sin saldo pendiente informado'}</small></span>
+            <span className={styles.queueArrow} aria-hidden="true">→</span>
+          </button>
+          <button type="button" className={styles.homeTextAction} onClick={() => navigate('/admin/sales')}>Ver todas las tareas <span aria-hidden="true">→</span></button>
+        </section>
+      </div>
+
+      <section className={clsx(styles.homePanel, styles.stockPanel)} aria-labelledby="home-stock-title">
+        <header className={styles.homePanelHeading}>
+          <h2 id="home-stock-title">Talles con poca disponibilidad</h2>
+          <button type="button" className={styles.homeTextAction} onClick={() => navigate('/admin/inventory')}>Abrir inventario <span aria-hidden="true">→</span></button>
+        </header>
+        {sizeRun ? <>
+          <div className={styles.sizeFocus}>
+            <div><span className={styles.sizeSwatch} /><span><strong>{sizeRun.productName}</strong><small>{sizeRun.color || 'Color sin especificar'} · SKU {sizeRun.variants[0]?.sku}</small></span></div>
+            <span className={styles.stockLocation}>{branchId ? `Depósito ${sizeRun.branchName || locationLabel}` : 'Todos los depósitos'}</span>
+          </div>
+          <div className={styles.sizeRun} aria-label="Disponibilidad por talle">
+            {sizeCells.map((variant, index) => variant ? <div key={variant.variantId} className={clsx(styles.sizeCell, variant.availableQuantity <= variant.reorderPoint && styles.sizeCellLow)}>
+              <span>{variant.size}</span><strong>{variant.availableQuantity.toLocaleString('es-AR')}</strong><small>{variant.availableQuantity <= variant.reorderPoint ? 'Revisar' : 'unid.'}</small>
+            </div> : <div key={`empty-size-${index}`} className={styles.sizeCell}><span>—</span><strong>—</strong><small> </small></div>)}
+          </div>
+        </> : <p className={styles.homeEmpty}>No hay talles disponibles para mostrar en esta selección.</p>}
+      </section>
+    </div>
+  );
+}
+
 export default function ReportsPage() {
-  const [activeTab, setActiveTab] = useState<ReportTab>('overview');
+  const location = useLocation();
+  const requestedTab = new URLSearchParams(location.search).get('tab');
+  const [activeTab, setActiveTab] = useState<ReportTab>(requestedTab && TABS.some(tab => tab.id === requestedTab) ? requestedTab as ReportTab : 'overview');
   const filters = useDashboardFilters();
   const { branchId, from, to } = filters;
+  const interfaceVersion = useInterfaceStore((state) => state.version);
+  const userBranchId = useAuthStore((state) => state.user?.branchId);
+  const isRedesignHome = interfaceVersion === 'redesign' && location.pathname === '/admin';
+  const dashboardBranchId = branchId || (isRedesignHome ? userBranchId || '' : '');
 
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -123,25 +302,26 @@ export default function ReportsPage() {
 
   return (
     <PageContainer
-      title="Dashboard"
-      className={styles.page}
+      title={isRedesignHome ? undefined : 'Dashboard'}
+      className={clsx(styles.page, isRedesignHome && styles.redesignPage)}
       subtitle="Ventas, stock y caja de tu negocio. Hora Argentina."
     >
 
-      <TabNav activeTab={activeTab} onChange={setActiveTab} />
-      <ReportFilterBar
+      {!isRedesignHome && <TabNav activeTab={activeTab} onChange={setActiveTab} />}
+      {!isRedesignHome && <ReportFilterBar
         filters={filters}
         showDates={activeTab !== 'overview' && activeTab !== 'stock'}
         onRefresh={handleRefresh}
         isRefreshing={isRefreshing}
-      />
+      />}
 
-      {activeTab === 'overview'  && <Section><OverviewTab branchId={branchId || undefined} onTabChange={setActiveTab} /></Section>}
+      {activeTab === 'overview' && isRedesignHome && <RedesignHome branchId={dashboardBranchId || undefined} />}
+      {activeTab === 'overview' && !isRedesignHome && <Section><OverviewTab branchId={branchId || undefined} onTabChange={setActiveTab} /></Section>}
       {activeTab === 'sales'     && <Section><SalesReportPanel from={from} to={to} branchId={branchId || undefined} /></Section>}
       {activeTab === 'stock'     && <Section><StockReportPanel branchId={branchId || undefined} /></Section>}
       {activeTab === 'purchases' && <Section><PurchasesReportPanel from={from} to={to} branchId={branchId || undefined} /></Section>}
       {activeTab === 'cash'      && <Section><CashReportPanel from={from} to={to} branchId={branchId || undefined} /></Section>}
-      <OnboardingQuickStart />
+      {!isRedesignHome && <OnboardingQuickStart />}
     </PageContainer>
   );
 }

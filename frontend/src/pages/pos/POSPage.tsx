@@ -9,6 +9,7 @@ import { queryKeys } from '@/api/queryKeys';
 import { useAuthStore } from '@/store/auth.store';
 
 import { usePosStore } from '@/features/pos/store/usePosStore';
+import { useInterfaceStore } from '@/store/interface.store';
 import { usePosCheckout } from '@/features/pos/hooks/usePosCheckout';
 import { usePosOffline } from '@/features/pos/hooks/usePosOffline';
 import type { PosCatalogFilters } from '@/features/pos/hooks/usePosOffline';
@@ -34,6 +35,14 @@ import { ShoppingBag, ShoppingCart } from 'lucide-react';
 import type { ProductVariant } from '@/types';
 
 export default function POSPage() {
+  const interfaceVersion = useInterfaceStore(state => state.version);
+  const isRedesign = interfaceVersion === 'redesign';
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isRedesign) root.dataset.posInterface = 'redesign';
+    else delete root.dataset.posInterface;
+    return () => { delete root.dataset.posInterface; };
+  }, [isRedesign]);
   const { user } = useAuthStore();
   const currentBranchId = user?.branchId || '';
   const location = useLocation();
@@ -319,8 +328,9 @@ export default function POSPage() {
   }
 
   return (
-    <div className={styles.layout}>
+    <div className={styles.layout} data-interface={isRedesign ? 'redesign' : 'classic'}>
       <POSHeader
+        redesign={isRedesign}
         branchId={currentBranchId}
         isOnline={isOnline}
         isSyncing={isSyncing}
@@ -346,6 +356,8 @@ export default function POSPage() {
           </button>
         </div>
         <POSProductGrid
+          redesign={isRedesign}
+          shiftOpen={!!activeShift}
           products={gridProducts}
           searchResults={searchResults}
           search={search}
@@ -355,6 +367,7 @@ export default function POSPage() {
         />
 
         <POSCart
+          redesign={isRedesign}
           subtotal={subtotal}
           grandTotal={grandTotal}
           amountDue={amountDue}

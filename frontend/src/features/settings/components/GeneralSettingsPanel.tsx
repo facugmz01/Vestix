@@ -1,17 +1,20 @@
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Save, Building2, MapPin, Settings2 } from 'lucide-react';
+import { Save, Building2, MapPin, Settings2, PanelsTopLeft, Check } from 'lucide-react';
 import clsx from 'clsx';
 
 import { Input, Button } from '@/components/ui';
 import { useGetSettings, useUpdateSettingsSection } from '../hooks/useSettings';
 import { generalSettingsSchema, type GeneralSettingsFormData } from '../schemas/generalSettings.schema';
+import { useInterfaceStore, type InterfaceVersion } from '@/store/interface.store';
 import styles from './SettingsShared.module.css';
 
 const TIMEZONES = ['America/Argentina/Buenos_Aires', 'America/Bogota', 'America/Santiago', 'America/Lima', 'America/Mexico_City'];
 
 export function GeneralSettingsPanel() {
+  const interfaceVersion = useInterfaceStore((state) => state.version);
+  const setInterfaceVersion = useInterfaceStore((state) => state.setVersion);
   const { data: settings, isLoading } = useGetSettings();
   const mutation = useUpdateSettingsSection('general');
 
@@ -147,6 +150,42 @@ export function GeneralSettingsPanel() {
             </div>
           </div>
         </div>
+      </section>
+
+      <section className={styles.card} aria-labelledby="interface-heading">
+        <header className={styles.cardHeader}>
+          <h3 id="interface-heading" className={styles.cardTitle}>
+            <PanelsTopLeft size={18} aria-hidden="true" />
+            Interfaz del sistema
+          </h3>
+          <p className={styles.cardDescription}>
+            Elegí qué versión del ERP querés usar. Podés volver a cambiarla desde esta sección.
+          </p>
+        </header>
+        <div className={styles.interfaceOptions} role="group" aria-label="Versión de interfaz">
+          {([
+            { id: 'classic', title: 'Interfaz actual', detail: 'La experiencia que ya estás usando.' },
+            { id: 'redesign', title: 'Nueva interfaz (beta)', detail: 'Probá la navegación y el diseño nuevos.' },
+          ] as { id: InterfaceVersion; title: string; detail: string }[]).map((option) => {
+            const selected = interfaceVersion === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                className={`${styles.interfaceOption} ${selected ? styles.interfaceOptionSelected : ''}`}
+                aria-pressed={selected}
+                onClick={() => setInterfaceVersion(option.id)}
+              >
+                <span className={styles.interfaceOptionCopy}>
+                  <strong>{option.title}</strong>
+                  <small>{option.detail}</small>
+                </span>
+                {selected && <span className={styles.interfaceSelected}><Check size={14} /> En uso</span>}
+              </button>
+            );
+          })}
+        </div>
+        <p className={styles.interfaceNote}>La selección se guarda en este navegador y no modifica los datos del comercio.</p>
       </section>
 
       {/* Sticky Save Bar */}

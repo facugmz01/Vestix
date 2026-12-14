@@ -23,6 +23,8 @@ type PosVariant = ProductVariant & {
 };
 
 export function POSProductGrid({
+  redesign = false,
+  shiftOpen = false,
   products,
   searchResults,
   search,
@@ -30,6 +32,8 @@ export function POSProductGrid({
   priceLists,
   onFiltersChange,
 }: {
+  redesign?: boolean;
+  shiftOpen?: boolean;
   products: PosVariant[] | undefined;
   searchResults: PosVariant[] | undefined;
   search: string;
@@ -48,8 +52,10 @@ export function POSProductGrid({
     return stored === 'cards' || stored === 'double' || stored === 'list' ? stored : 'list';
   });
   const [visibleCount, setVisibleCount] = useState(60);
+  const [quickCategoryOptions, setQuickCategoryOptions] = useState<Array<{ id: string; name: string; count: number }>>([]);
 
   const displayedProducts = search.length >= 2 ? searchResults : products;
+  const displayedViewMode = redesign ? 'list' : viewMode;
 
   const categoryOptions = useMemo(() => {
     const map = new Map<string, { name: string; count: number }>();
@@ -61,6 +67,10 @@ export function POSProductGrid({
     return Array.from(map.entries()).map(([id, value]) => ({ id, ...value }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [products]);
+
+  useEffect(() => {
+    if (!filters.categoryId && categoryOptions.length) setQuickCategoryOptions(categoryOptions);
+  }, [categoryOptions, filters.categoryId]);
 
   const filteredProducts = useMemo(() => {
     return displayedProducts ?? [];
@@ -120,23 +130,28 @@ export function POSProductGrid({
           <option value="OUT_OF_STOCK">Sin stock</option>
         </select>
         {hasFilters && <button type="button" className={styles.clearPosFilters} onClick={() => onFiltersChange({})}><X size={13} /> Limpiar ({activeFilterCount})</button>}
-        <div className={styles.viewToggle} role="group" aria-label="Vista de productos">
+        {!redesign && <div className={styles.viewToggle} role="group" aria-label="Vista de productos">
           <button type="button" className={viewMode === 'cards' ? styles.viewToggleActive : ''} onClick={() => setViewMode('cards')} aria-label="Vista de tarjetas" aria-pressed={viewMode === 'cards'}><Grid2X2 size={15} /></button>
           <button type="button" className={viewMode === 'list' ? styles.viewToggleActive : ''} onClick={() => setViewMode('list')} aria-label="Vista de listado" aria-pressed={viewMode === 'list'}><List size={15} /></button>
           <button type="button" className={viewMode === 'double' ? styles.viewToggleActive : ''} onClick={() => setViewMode('double')} aria-label="Vista doble" aria-pressed={viewMode === 'double'}><Columns3 size={15} /></button>
-        </div>
+        </div>}
       </div>
 
+      {redesign && <div className={styles.redesignPosHeading}><div><p>{shiftOpen ? 'Turno abierto' : 'Caja cerrada'} · Administración</p><h1>Nueva venta</h1></div><span><kbd>/</kbd> Buscar producto o escanear</span></div>}
+      {redesign && <div className={styles.redesignCategoryRow} role="group" aria-label="Filtrar productos por categoría">
+        <button type="button" className={!filters.categoryId ? styles.redesignCategoryActive : ''} onClick={() => updateFilter('categoryId', '')}>Todo</button>
+        {quickCategoryOptions.slice(0, 5).map(category => <button key={category.id} type="button" className={filters.categoryId === category.id ? styles.redesignCategoryActive : ''} onClick={() => updateFilter('categoryId', filters.categoryId === category.id ? '' : category.id)}>{category.name}</button>)}
+      </div>}
       <div className={styles.productsHeader}>
-        <h2 className={styles.chooseProductsTitle}>Elegir productos</h2>
+        <h2 className={styles.chooseProductsTitle}>{redesign ? 'Productos' : 'Elegir productos'}</h2>
         <span className={styles.productsCount}>{filteredProducts.length}</span>
       </div>
 
-      <div className={viewMode === 'list' ? styles.productsList : viewMode === 'double' ? styles.productsDouble : styles.productsGrid}>
+      <div className={displayedViewMode === 'list' ? styles.productsList : displayedViewMode === 'double' ? styles.productsDouble : styles.productsGrid}>
         {visibleProducts.map(p => {
           const isFavorite = favoriteVariantIds.includes(p.id);
           const name = getName(p);
-          if (viewMode === 'list') {
+          if (displayedViewMode === 'list') {
             return (
               <article key={p.id} className={styles.productListRow}>
                 <div className={styles.productListIdentity}>
@@ -150,7 +165,7 @@ export function POSProductGrid({
               </article>
             );
           }
-          if (viewMode === 'double') {
+          if (displayedViewMode === 'double') {
             return (
               <article key={p.id} className={styles.productDoubleRow}>
                 <div className={styles.productListIdentity}>

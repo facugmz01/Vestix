@@ -19,6 +19,7 @@ function LiveClock() {
 }
 
 interface POSHeaderProps {
+  redesign?: boolean;
   branchId?: string;
   isOnline: boolean;
   isSyncing: boolean;
@@ -35,6 +36,7 @@ interface POSHeaderProps {
 }
 
 export function POSHeader({
+  redesign = false,
   branchId,
   isOnline,
   isSyncing,
@@ -80,6 +82,7 @@ export function POSHeader({
           <div className={styles.navLogo} aria-label="Vestix POS">
             <span>Vestix</span>
             <strong>POS</strong>
+            {redesign && <small className={styles.terminalLabel}>Terminal de venta</small>}
           </div>
           {user?.fullName && (
             <span className={styles.cashierBadge}>Hola, {user.fullName.split(' ')[0]}</span>
@@ -137,7 +140,7 @@ export function POSHeader({
           <button type="button" className={`${styles.iconBtn} ${styles.iconBtnDanger}`} onClick={() => setShiftModalOpen(true)} title="Cerrar Caja">
             <LogOut size={16} /> Cerrar Caja
           </button>
-          <button type="button" className={styles.iconBtn} onClick={() => navigate('/')} title="Volver al Dashboard"><LogOut size={18} /> Volver</button>
+          <button type="button" className={styles.iconBtn} onClick={() => navigate(redesign ? '/admin' : '/')} title={redesign ? 'Volver al panel' : 'Volver al Dashboard'}><LogOut size={18} /> {redesign ? 'Volver al panel' : 'Volver'}</button>
         </div>
       </div>
 

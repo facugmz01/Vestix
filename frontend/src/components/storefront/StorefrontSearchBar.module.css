@@ -39,6 +39,12 @@
   transition: all 0.2s ease;
 }
 
+/* The component renders its own clear button; hide the browser's duplicate. */
+.searchInput::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .searchInput::placeholder {
   color: var(--text-muted, #94a3b8);
 }

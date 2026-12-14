@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Plus, Package, LayoutGrid, List, TableProperties,
   Edit2, Trash2, Tag, Globe, Archive, Copy, ImageIcon,
-  Maximize2, X
+  Maximize2, X, MoreHorizontal, Download, Eye, Layers, Search
 } from 'lucide-react';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
@@ -21,8 +21,10 @@ import { priceListsApi } from '@/api/priceLists.api';
 import { queryKeys } from '@/api/queryKeys';
 import { normalizeImageUrl, resolveFirstProductImage } from '@/utils/imageUrl';
 import { formatCurrency } from '@/utils/formatCurrency';
-import type { Product, PriceList } from '@/types';
+import type { Product, ProductVariant, PriceList } from '@/types';
 import { ActionGuard } from '@/rbac/ActionGuard';
+import { useInterfaceStore } from '@/store/interface.store';
+import { useAuthStore } from '@/store/auth.store';
 
 import { ProductDetailDrawer } from '@/features/products/components/ProductDetailDrawer';
 import { ProductTable } from '@/features/products/components/ProductTable';
@@ -246,10 +248,274 @@ function SummaryBar({ products, globalTotal }: { products: Product[]; globalTota
   );
 }
 
+type RedesignCatalogViewProps = {
+  products: Product[];
+  total: number;
+  page: number;
+  pageSize: number;
+  setPage: (page: number) => void;
+  isLoading: boolean;
+  error: unknown;
+  onRetry: () => void;
+  categories: Array<{ id: string; name: string }>;
+  brands: Array<{ id: string; name: string }>;
+  priceLists: PriceList[];
+  categoryId: string;
+  setCategoryId: (value: string) => void;
+  brandId: string;
+  setBrandId: (value: string) => void;
+  statusFilter: string;
+  setStatusFilter: (value: string) => void;
+  stockFilter: string;
+  setStockFilter: (value: string) => void;
+  selectedPriceListId: string;
+  setSelectedPriceListId: (value: string) => void;
+  search: string;
+  setSearch: (value: string) => void;
+  branchName: string;
+  onNew: () => void;
+  onImport: () => void;
+  onBulkUpdate: () => void;
+  onPublishAll: () => void;
+  publishing: boolean;
+  onExport: () => void;
+  onView: (product: Product) => void;
+  onEdit: (product: Product) => void;
+  onDelete: (product: Product) => void;
+  onDuplicate: (product: Product) => void;
+  onOpenProductPhotos: (product: Product) => void;
+};
+
+function getProductSwatch(color?: string) {
+  const value = (color || '').toLocaleLowerCase('es-AR');
+  if (/verde|green|petroleo|petróleo/.test(value)) return '#28636b';
+  if (/azul|blue|navy/.test(value)) return '#507a9f';
+  if (/arena|beige|natural|camel/.test(value)) return '#aa9f8b';
+  if (/blanco|white|tiza|gris|silver/.test(value)) return '#c5c8c5';
+  if (/bordo|rojo|red|borgoña|violeta/.test(value)) return '#815064';
+  if (/cuero|marrón|marron|brown|suela/.test(value)) return '#9a6b50';
+  if (/negro|black/.test(value)) return '#34383a';
+  return '#657c78';
+}
+
+function getProductImageUrls(images: unknown): string[] {
+  let candidates: unknown[] = [];
+  if (Array.isArray(images)) candidates = images;
+  else if (typeof images === 'string' && images.trim()) {
+    try {
+      const parsed: unknown = JSON.parse(images);
+      candidates = Array.isArray(parsed) ? parsed : [parsed];
+    } catch {
+      candidates = [images];
+    }
+  }
+  return candidates.map(normalizeImageUrl).filter((image): image is string => Boolean(image));
+}
+
+function getCatalogProductImages(product: Product): string[] {
+  const productImages = getProductImageUrls(product.images);
+  const variantImages = (product.variants || [])
+    .map((variant) => normalizeImageUrl(variant.imageUrl))
+    .filter((image): image is string => Boolean(image));
+  return Array.from(new Set([...productImages, ...variantImages]));
+}
+
+function RedesignCatalogView(props: RedesignCatalogViewProps) {
+  const {
+    products, total, page, pageSize, setPage, isLoading, error, onRetry,
+    categories, brands, priceLists, categoryId, setCategoryId, brandId, setBrandId,
+    statusFilter, setStatusFilter, stockFilter, setStockFilter,
+    selectedPriceListId, setSelectedPriceListId, search, setSearch, branchName,
+    onNew, onImport, onBulkUpdate, onPublishAll, publishing, onExport,
+    onView, onEdit, onDelete, onDuplicate, onOpenProductPhotos,
+  } = props;
+  const navigate = useNavigate();
+  const [draftSearch, setDraftSearch] = useState(search);
+
+  useEffect(() => setDraftSearch(search), [search]);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      if (draftSearch !== search) {
+        setSearch(draftSearch);
+        setPage(1);
+      }
+    }, 350);
+    return () => window.clearTimeout(timeout);
+  }, [draftSearch, search, setSearch, setPage]);
+
+  const activeCount = products.filter((product) => product.isActive).length;
+  const variantCount = products.reduce((count, product) => count + (product.variants?.length || 0), 0);
+  const from = total ? (page - 1) * pageSize + 1 : 0;
+  const to = Math.min(page * pageSize, total);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const shownPriceLists = selectedPriceListId && selectedPriceListId !== 'base'
+    ? priceLists.filter((list) => list.id === selectedPriceListId)
+    : selectedPriceListId === 'base' ? [] : priceLists;
+  const showBasePrice = selectedPriceListId === 'base' || shownPriceLists.length === 0;
+
+  const getDisplayPrice = (product: Product, list?: PriceList) => {
+    const variants = product.variants || [];
+    const prices = variants.length
+      ? variants.map((variant) => list
+        ? calculateVariantPriceInList(variant, product.basePrice, list).price
+        : (variant.basePrice || product.basePrice || 0))
+      : [list ? calculateVariantPriceInList({
+        id: '', productId: product.id, sku: '', costPrice: product.costPrice || 0,
+        basePrice: product.basePrice || 0, isActive: true,
+      }, product.basePrice, list).price : (product.basePrice || 0)];
+    const min = Math.min(...prices);
+    const max = Math.max(...prices);
+    if (max <= 0) return '—';
+    return min === max ? formatCurrency(min) : `${formatCurrency(min)} – ${formatCurrency(max)}`;
+  };
+
+  const renderActions = (product: Product) => (
+    <div className={styles.redesignRowActions}>
+      <ActionGuard action="manage" subject="Catalog">
+        <button type="button" className={styles.redesignEditAction} onClick={() => onEdit(product)}>Editar</button>
+      </ActionGuard>
+      <details className={styles.redesignActionMenu}>
+        <summary aria-label={`Más acciones para ${product.name}`} title="Más acciones"><MoreHorizontal size={18} /></summary>
+        <div className={styles.redesignActionPopover} role="menu">
+          <button type="button" role="menuitem" onClick={() => onView(product)}><Eye size={14} /> Ver ficha</button>
+          <ActionGuard action="create" subject="Catalog"><button type="button" role="menuitem" onClick={() => onDuplicate(product)}><Copy size={14} /> Duplicar</button></ActionGuard>
+          <ActionGuard action="manage" subject="Catalog"><button type="button" role="menuitem" onClick={() => navigate(`/admin/catalog/${product.id}/variants`)}><Layers size={14} /> Gestionar variantes</button></ActionGuard>
+          <ActionGuard action="manage" subject="Catalog">
+            <button type="button" role="menuitem" className={styles.redesignDeleteAction} onClick={() => onDelete(product)}><Trash2 size={14} /> Eliminar</button>
+          </ActionGuard>
+        </div>
+      </details>
+    </div>
+  );
+
+  const renderProductMeta = (product: Product) => {
+    const variants = product.variants || [];
+    const color = variants.find((variant) => variant.color)?.color;
+    const images = getCatalogProductImages(product);
+    const image = images[0] || resolveFirstProductImage(product.images);
+    return (
+      <div className={styles.redesignProductCell}>
+        {image ? (
+          <button type="button" className={styles.redesignProductThumbnail} onClick={() => onOpenProductPhotos(product)} aria-label={`Abrir galería de ${product.name}, ${images.length || 1} fotos`} title={`Ver ${images.length || 1} foto${images.length === 1 ? '' : 's'}`}>
+            <SafeImage src={image} alt={`Miniatura de ${product.name}`} className={styles.redesignProductThumbnailImage} fallback={<Package size={17} />} />
+            {images.length > 1 && <span>{images.length}</span>}
+          </button>
+        ) : (
+          <span className={styles.redesignSwatch} style={{ backgroundColor: getProductSwatch(color) }} aria-hidden="true" />
+        )}
+        <span className={styles.redesignProductCopy}>
+          <button type="button" className={styles.redesignProductName} onClick={() => onView(product)}>{product.name}</button>
+          <small>{[product.baseSku, color].filter(Boolean).join(' · ') || 'Sin SKU'}</small>
+        </span>
+      </div>
+    );
+  };
+
+  const renderStatus = (product: Product) => (
+    <span className={clsx(styles.redesignStatus, !product.isActive && styles.redesignStatusInactive, product.isActive && !product.isPublished && styles.redesignStatusDraft)}>
+      <i aria-hidden="true" />{!product.isActive ? 'Inactivo' : product.isPublished ? 'Publicado' : 'Borrador'}
+    </span>
+  );
+
+  return (
+    <section className={styles.redesignCatalog} aria-labelledby="redesignCatalogTitle">
+      <header className={styles.redesignCatalogHeader}>
+        <div className={styles.redesignCatalogHeading}>
+          <p className={styles.redesignBreadcrumb}>Catálogo / <span>Productos</span></p>
+          <h1 id="redesignCatalogTitle">Productos</h1>
+          <p className={styles.redesignSubtitle}>Productos y variantes · {branchName} · datos actuales</p>
+        </div>
+        <div className={styles.redesignTitleActions}>
+          <ActionGuard action="create" subject="Catalog"><button type="button" onClick={onImport}>Importar CSV</button></ActionGuard>
+          <ActionGuard action="update" subject="Catalog"><button type="button" onClick={onBulkUpdate}>Actualización masiva</button></ActionGuard>
+          <ActionGuard action="update" subject="Catalog"><button type="button" onClick={onPublishAll} disabled={publishing}>{publishing ? 'Publicando…' : 'Publicar todos'}</button></ActionGuard>
+          <ActionGuard action="create" subject="Catalog"><button type="button" className={styles.redesignPrimaryAction} onClick={onNew}>Nuevo producto <Plus size={15} /></button></ActionGuard>
+        </div>
+      </header>
+
+      <div className={styles.redesignCatalogSummary}>
+        <strong>{activeCount}</strong><span>productos activos en página</span><i aria-hidden="true" /><strong>{variantCount}</strong><span>variantes en página</span>
+      </div>
+
+      <div className={styles.redesignCatalogFilters} aria-label="Filtros de productos">
+        <div className={styles.redesignSearch}>
+          <Search size={15} aria-hidden="true" />
+          <input type="search" placeholder="Buscar" value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} aria-label="Buscar productos" />
+        </div>
+        <select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setPage(1); }} aria-label="Filtrar por categoría">
+          <option value="">Todas las categorías</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+        </select>
+        <select value={brandId} onChange={(event) => { setBrandId(event.target.value); setPage(1); }} aria-label="Filtrar por marca">
+          <option value="">Todas las marcas</option>{brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+        </select>
+        <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} aria-label="Filtrar por estado">
+          <option value="">Todos los estados</option><option value="PUBLISHED">Publicado</option><option value="DRAFT">Borrador</option><option value="INACTIVE">Inactivo</option>
+        </select>
+        <select value={stockFilter} onChange={(event) => { setStockFilter(event.target.value); setPage(1); }} aria-label="Filtrar por stock">
+          <option value="">Todo el stock</option><option value="IN_STOCK">Con stock</option><option value="LOW_STOCK">Stock bajo (≤ 5)</option><option value="OUT_OF_STOCK">Agotados</option>
+        </select>
+        <select value={selectedPriceListId} onChange={(event) => setSelectedPriceListId(event.target.value)} aria-label="Lista de precios visible">
+          <option value="">Todas las listas</option><option value="base">Precio base</option>{priceLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+        </select>
+        <button type="button" className={styles.redesignClearFilters} onClick={() => { setSearch(''); setCategoryId(''); setBrandId(''); setStatusFilter(''); setStockFilter(''); setSelectedPriceListId(''); setPage(1); }}>Limpiar filtros</button>
+        <button type="button" className={styles.redesignExportAction} onClick={onExport}><Download size={14} /> Exportar vista</button>
+      </div>
+
+      {isLoading ? <TableSkeleton rows={6} /> : error ? <ApiErrorDisplay error={error} onRetry={onRetry} /> : products.length === 0 ? (
+        <div className={styles.redesignEmpty}>No hay productos que coincidan con esos filtros.</div>
+      ) : (
+        <section className={styles.redesignProductTablePanel} aria-label="Listado de productos">
+          <div className={styles.redesignTableScroll}>
+            <table className={styles.redesignProductTable}>
+              <thead><tr><th>Producto</th><th>Categoría</th><th>Variantes</th><th>Stock disponible</th>{showBasePrice ? <th className={styles.redesignNumeric}>Precio base</th> : shownPriceLists.map((list) => <th key={list.id} className={styles.redesignNumeric}>{list.name}</th>)}<th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody>{products.map((product) => (
+                <tr key={product.id}>
+                  <td>{renderProductMeta(product)}</td>
+                  <td>{(product as any).category?.name || '—'}</td>
+                  <td>{product.variants?.length || 0}</td>
+                  <td>{product.totalStock ?? (product.variants || []).reduce((sum, variant) => sum + (variant.stock?.available || 0), 0)} unid.</td>
+                  {showBasePrice ? <td className={styles.redesignNumeric}>{getDisplayPrice(product)}</td> : shownPriceLists.map((list) => <td key={list.id} className={styles.redesignNumeric}>{getDisplayPrice(product, list)}</td>)}
+                  <td>{renderStatus(product)}</td>
+                  <td>{renderActions(product)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <div className={styles.redesignMobileProducts}>
+            {products.map((product) => (
+              <article key={product.id} className={styles.redesignMobileProduct}>
+                <div className={styles.redesignMobileProductTop}>{renderProductMeta(product)}{renderStatus(product)}</div>
+                <div className={styles.redesignMobileProductDetails}>
+                  <span>{(product as any).category?.name || 'Sin categoría'}</span>
+                  <span>{product.variants?.length || 0} variantes</span>
+                  <span>{product.totalStock ?? (product.variants || []).reduce((sum, variant) => sum + (variant.stock?.available || 0), 0)} unid.</span>
+                  <div className={styles.redesignMobilePrices}>
+                    {showBasePrice ? <div><span>Precio base</span><strong>{getDisplayPrice(product)}</strong></div> : shownPriceLists.map((list) => <div key={list.id}><span>{list.name}</span><strong>{getDisplayPrice(product, list)}</strong></div>)}
+                  </div>
+                </div>
+                <div className={styles.redesignMobileProductActions}>{renderActions(product)}</div>
+              </article>
+            ))}
+          </div>
+          <footer className={styles.redesignTableFooter}>
+            <span>{from}–{to} de {total} productos</span>
+            <div>
+              <button type="button" onClick={() => setPage(page - 1)} disabled={page <= 1}>Anterior</button>
+              <button type="button" onClick={() => setPage(page + 1)} disabled={page >= pageCount}>Siguiente</button>
+            </div>
+          </footer>
+        </section>
+      )}
+    </section>
+  );
+}
+
 export default function CatalogPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
+  const isRedesign = useInterfaceStore((state) => state.version === 'redesign');
+  const userBranchId = useAuthStore((state) => state.user?.branchId);
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
@@ -260,6 +526,10 @@ export default function CatalogPage() {
   const [stockFilter, setStockFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [pageSize] = useState(24);
+
+  useEffect(() => {
+    if (isRedesign && userBranchId && !branchId) setBranchId(userBranchId);
+  }, [isRedesign, userBranchId, branchId]);
   const [viewMode, setViewMode] = useState<'unified' | 'grid' | 'list'>(() => {
     const saved = localStorage.getItem('vestix_catalog_view') as 'unified' | 'grid' | 'list' | null;
     return saved || (window.innerWidth <= 600 ? 'grid' : 'unified');
@@ -305,8 +575,8 @@ export default function CatalogPage() {
   const apiFilters = {
     page, pageSize, search, categoryId, brandId,
     branchId: branchId || undefined,
-    isActive: statusFilter === 'ACTIVE' || statusFilter === 'PUBLISHED' ? true : statusFilter === 'INACTIVE' ? false : undefined,
-    isPublished: statusFilter === 'PUBLISHED' ? true : undefined,
+    isActive: ['ACTIVE', 'PUBLISHED', 'DRAFT'].includes(statusFilter) ? true : statusFilter === 'INACTIVE' ? false : undefined,
+    isPublished: statusFilter === 'PUBLISHED' ? true : statusFilter === 'DRAFT' ? false : undefined,
   };
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -396,11 +666,52 @@ export default function CatalogPage() {
   const handleView = (p: Product) => { setDetailProduct(p); };
   const handleDeletePrompt = (p: Product) => { setSelectedProduct(p); setDeleteOpen(true); };
   const handleDuplicate = (p: Product) => duplicateMutation.mutate(p.id);
+  const exportVisibleProducts = () => {
+    const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const exportPriceLists = selectedPriceListId && selectedPriceListId !== 'base'
+      ? priceLists.filter((list) => list.id === selectedPriceListId)
+      : selectedPriceListId === 'base' ? [] : priceLists;
+    const exportBasePrice = selectedPriceListId === 'base' || exportPriceLists.length === 0;
+    const getCsvPrice = (product: Product, list?: PriceList) => {
+      const prices = (product.variants?.length ? product.variants : [{
+        id: '', productId: product.id, sku: '', costPrice: product.costPrice || 0,
+        basePrice: product.basePrice || 0, isActive: true,
+      }]).map((variant) => list
+        ? calculateVariantPriceInList(variant, product.basePrice, list).price
+        : variant.basePrice || product.basePrice || 0);
+      const min = Math.min(...prices);
+      const max = Math.max(...prices);
+      return min === max ? min : `${min}-${max}`;
+    };
+    const lines = [
+      ['Producto', 'SKU', 'Categoría', 'Variantes', 'Stock disponible', ...(exportBasePrice ? ['Precio base'] : exportPriceLists.map((list) => list.name)), 'Estado'],
+      ...products.map((product) => [
+        product.name,
+        product.baseSku || '',
+        (product as any).category?.name || '',
+        product.variants?.length || 0,
+        product.totalStock ?? product.variants?.reduce((sum: number, variant: ProductVariant) => sum + (variant.stock?.available || 0), 0) ?? 0,
+        ...(exportBasePrice ? [getCsvPrice(product)] : exportPriceLists.map((list) => getCsvPrice(product, list))),
+        !product.isActive ? 'Inactivo' : product.isPublished ? 'Publicado' : 'Borrador',
+      ]),
+    ];
+    const blob = new Blob([`\uFEFF${lines.map((line) => line.map(csvCell).join(';')).join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'productos-vista.csv';
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`${products.length} productos exportados`);
+  };
+
+  const branchName = branches.find((branch) => branch.id === branchId)?.name || 'Todas las sucursales';
 
   return (
     <PageContainer
-      title="Catálogo Maestro"
-      subtitle="Gestioná los productos, variantes, precios y existencias de stock de forma consolidada."
+      title={isRedesign ? undefined : 'Catálogo Maestro'}
+      subtitle={isRedesign ? undefined : 'Gestioná los productos, variantes, precios y existencias de stock de forma consolidada.'}
+      className={clsx(styles.catalogRoot, isRedesign && styles.redesignCatalogRoot)}
       action={
         <div className={styles.toolbar}>
           <div className={styles.viewToggle}>
@@ -474,6 +785,28 @@ export default function CatalogPage() {
         </div>
       }
     >
+      {isRedesign ? (
+        <RedesignCatalogView
+          products={products} total={total} page={page} pageSize={pageSize} setPage={setPage}
+          isLoading={isLoading} error={error} onRetry={() => { void refetch(); }}
+          categories={categories || []} brands={brands || []} priceLists={priceLists}
+          categoryId={categoryId} setCategoryId={setCategoryId} brandId={brandId} setBrandId={setBrandId}
+          statusFilter={statusFilter} setStatusFilter={setStatusFilter} stockFilter={stockFilter} setStockFilter={setStockFilter}
+          selectedPriceListId={selectedPriceListId} setSelectedPriceListId={setSelectedPriceListId}
+          search={search} setSearch={setSearch} branchName={branchName}
+          onNew={() => navigate('/admin/catalog/new')} onImport={() => setImportOpen(true)}
+          onBulkUpdate={() => setBulkUpdaterOpen(true)} onPublishAll={() => {
+            if (window.confirm('¿Estás seguro de que querés publicar todos los productos en el ecommerce?')) publishAllMutation.mutate();
+          }} publishing={publishAllMutation.isPending} onExport={exportVisibleProducts}
+          onView={handleView} onEdit={handleEdit} onDelete={handleDeletePrompt} onDuplicate={handleDuplicate}
+          onOpenProductPhotos={(product) => {
+            const images = getCatalogProductImages(product);
+            if (!images.length) return;
+            setPreviewImage({ src: images[0], name: product.name, sku: product.baseSku, images });
+            setPreviewImageIndex(0);
+          }}
+        />
+      ) : <>
       <div className={styles.filters}>
         <div className={styles.searchGrow}>
           <SearchInput
@@ -617,6 +950,7 @@ export default function CatalogPage() {
       )}
 
       <Pagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />
+      </>}
 
       {detailProduct && (
         <ProductDetailDrawer
@@ -698,6 +1032,7 @@ export default function CatalogPage() {
             )}
             <div className={styles.lightboxFooter}>
               <h3 className={styles.lightboxTitle}>{previewImage.name}</h3>
+              <p className={styles.lightboxSubtitle}>Foto {previewImageIndex + 1} de {previewImage.images.length}</p>
               {previewImage.sku && (
                 <p className={styles.lightboxSubtitle}>SKU: {previewImage.sku}</p>
               )}

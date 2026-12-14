@@ -21,7 +21,8 @@ export class PurchasesReportService {
   async getPurchasesSummary(params: { from: Date; to: Date; branchId?: string }): Promise<PurchasesSummaryReport> {
     const { from, to, branchId } = params;
 
-    const branchFilter = branchId ? { branchId } : {};
+    // PurchaseOrder belongs to a warehouse, not directly to a branch.
+    const branchFilter = branchId ? { destinationWarehouse: { branchId } } : {};
 
     const agg = await this.prisma.purchaseOrder.aggregate({
       _count: { id: true },
@@ -42,7 +43,7 @@ export class PurchasesReportService {
     const pendingAmount = Math.max(0, Math.round((totalAmount - totalReceived) * 100) / 100);
 
     const branchSql = branchId
-      ? Prisma.sql`AND po."branchId" = ${branchId}`
+      ? Prisma.sql`AND w."branchId" = ${branchId}`
       : Prisma.empty;
 
     const supplierRows: Array<{ supplierName: string; totalAmount: number }> = await this.prisma.$queryRaw`
@@ -51,6 +52,7 @@ export class PurchasesReportService {
         ROUND(COALESCE(SUM(po."totalAmount"), 0)::numeric, 2)::float AS "totalAmount"
       FROM "purchasing"."PurchaseOrder" po
       JOIN "purchasing"."Supplier" s ON s.id = po."supplierId"
+      JOIN "core"."Warehouse" w ON w.id = po."destinationWarehouseId"
       WHERE po.status NOT IN ('CANCELLED', 'DRAFT')
         AND po."createdAt" >= ${from} AND po."createdAt" <= ${to}
         ${branchSql}

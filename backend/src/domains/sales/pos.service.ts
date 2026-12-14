@@ -164,7 +164,13 @@ export class PosService {
     ]);
 
     const warehouseMap = new Map(warehouses.map(w => [w.id, w]));
-    const totalStock = stockLevels.reduce((acc, s) => acc + s.availableQuantity, 0);
+    const relevantStock = options?.branchId
+      ? stockLevels.filter(s => s.branchId === options.branchId || warehouseMap.get(s.warehouseId)?.branchId === options.branchId)
+      : stockLevels;
+    const totalStock = relevantStock.reduce((acc, s) => acc + s.availableQuantity, 0);
+    if (totalStock <= 0) {
+      throw new NotFoundException(`El producto con código "${cleanCode}" no tiene stock disponible.`);
+    }
 
     return {
       variantId: variant.id,
@@ -197,7 +203,7 @@ export class PosService {
         isActive: variant.product.isActive,
         comboLines: (variant.product as any).comboLines,
       },
-      stockLevels: stockLevels.map(s => {
+      stockLevels: relevantStock.map(s => {
         const wh = warehouseMap.get(s.warehouseId);
         return {
           id: s.id,
@@ -451,7 +457,7 @@ export class PosService {
       const branchStocks = branchId
         ? variantStocks.filter(s => s.branchId === branchId || warehouseMap.get(s.warehouseId)?.branchId === branchId)
         : variantStocks;
-      const totalStock = (branchId && branchStocks.length > 0 ? branchStocks : variantStocks).reduce(
+      const totalStock = (branchId ? branchStocks : variantStocks).reduce(
         (acc, s) => acc + s.availableQuantity,
         0,
       );
@@ -540,7 +546,7 @@ export class PosService {
       mapped.sort((a, b) => (b.isExactMatch ? 1 : 0) - (a.isExactMatch ? 1 : 0));
     }
 
-    return mapped;
+    return mapped.filter(item => item.stock > 0);
   }
 
   async getRegisters(branchId?: string) {
@@ -794,7 +800,7 @@ export class PosService {
           stock: stockByVariant.get(v.id) ?? 0,
           updatedAt: v.updatedAt.toISOString(),
         };
-      }),
+      }).filter(item => item.stock > 0),
     };
   }
 }

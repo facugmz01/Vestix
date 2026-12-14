@@ -767,6 +767,9 @@ export interface DashboardSummary {
     revenue: number;
     orders: number;
     avgOrderValue: number;
+    units?: number;
+    hourlySales?: { hour: number; revenue: number; orders: number; units: number }[];
+    openCashShift?: boolean;
     cashInDrawers: number;
     purchasesTotal?: number;
     supplierPayments?: number;
@@ -785,6 +788,14 @@ export interface DashboardSummary {
   supplierPayableBalance?: number;
   topSellers: TopSellingVariant[];
   lowStockAlerts: LowStockAlert[];
+  lowStockSizeRun?: {
+    productId: string;
+    productName: string;
+    color: string | null;
+    warehouseName: string | null;
+    branchName: string | null;
+    variants: { variantId: string; sku: string; size: string; availableQuantity: number; reorderPoint: number }[];
+  } | null;
   pendingOrders: number;
 }
 export interface TopSellingVariant {
@@ -793,6 +804,7 @@ export interface TopSellingVariant {
 }
 export interface LowStockAlert {
   variantId: string; sku: string; name: string;
+  productId?: string; size?: string | null; color?: string | null;
   branchId: string; availableQuantity: number; reorderPoint: number;
 }
 export interface SalesSummaryReport {

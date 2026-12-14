@@ -96,6 +96,31 @@
   flex-shrink: 0;
 }
 
+.interfaceSwitch {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.interfaceSwitch:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent);
+  color: var(--text-inverted, #fff);
+}
+
 /* Branch Badge */
 .branchBadge {
   display: none;
@@ -423,6 +448,17 @@
     width: 32px;
     height: 32px;
     font-size: 13px;
+  }
+}
+
+@media (max-width: 520px) {
+  .interfaceSwitch {
+    width: 36px;
+    padding: 0;
+  }
+
+  .interfaceSwitch span {
+    display: none;
   }
 }
 

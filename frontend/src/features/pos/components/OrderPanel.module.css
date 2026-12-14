@@ -1,5 +1,52 @@
 .panel { flex:0 0 min(440px,39%); width:min(440px,39%); min-width:330px; min-height:0; display:flex; flex-direction:column; overflow:hidden; background:#101318; border:1px solid #30353d; border-radius:16px; color:#f4f5f6; }
 .panel.panel { flex:0 0 min(440px,39%); width:min(440px,39%); }
+.redesignPanel { border-radius:9px; box-shadow:none; background:var(--pos-panel); border-color:var(--pos-line); color:var(--pos-ink); }
+.redesignPanel .header { flex-basis:54px; padding:0 16px; }
+.redesignPanel .title { font-size:18px; }
+.redesignPanel .customer { padding:8px 12px; }
+.redesignPanel .list { padding-right:14px; padding-left:14px; }
+.redesignPanel .item { min-height:70px; grid-template-columns:40px minmax(0,1fr) auto; gap:8px; }
+.redesignPanel .footer { padding:10px 14px 12px; }
+.redesignPanel .header,
+.redesignPanel .customer,
+.redesignPanel .item,
+.redesignPanel .promo,
+.redesignPanel .footer,
+.redesignPanel .total { border-color:var(--pos-line); }
+.redesignPanel .meta,
+.redesignPanel .clear,
+.redesignPanel .extras,
+.redesignPanel .empty,
+.redesignPanel .subline,
+.redesignPanel .totalLine,
+.redesignPanel .secondary button { color:var(--pos-muted); }
+.redesignPanel .itemLatest,
+.redesignPanel .footer { background:var(--pos-panel-2); }
+.redesignPanel .name,
+.redesignPanel .lineTotal,
+.redesignPanel .total,
+.redesignPanel .totalValue { color:var(--pos-ink); }
+.redesignPanel .sku { color:var(--text-secondary); }
+.redesignPanel .thumb,
+.redesignPanel .thumbFallback,
+.redesignPanel .qty { border-color:var(--pos-line); background:var(--pos-panel-2); }
+.redesignPanel .thumbFallback,
+.redesignPanel .qty button,
+.redesignPanel .iconAction { color:var(--pos-muted); }
+.redesignPanel .qty input { color:var(--pos-ink); border-color:var(--pos-line); }
+.redesignPanel .extras:hover,
+.redesignPanel .iconAction:hover,
+.redesignPanel .secondary button:hover:not(:disabled) { background:var(--surface-2); color:var(--pos-ink); }
+.redesignPanel .discountButton { color:var(--pos-accent); }
+.redesignPanel .promoChip { border:1px solid color-mix(in srgb, var(--yellow) 35%, transparent); background:var(--yellow-bg); color:var(--yellow); }
+.redesignPanel .pay { border-radius:6px; background:var(--pos-accent); color:var(--text-inverted); }
+.redesignPanel .pay:hover:not(:disabled) { background:var(--accent-hover); }
+.redesignPanel .pay:disabled { opacity:.55; }
+.redesignPanel .clear:focus-visible,
+.redesignPanel .qty button:focus-visible,
+.redesignPanel .iconAction:focus-visible,
+.redesignPanel .pay:focus-visible,
+.redesignPanel .secondary button:focus-visible { outline:2px solid var(--pos-accent); outline-offset:2px; }
 .offline { flex:0 0 24px; display:flex; align-items:center; gap:6px; padding:0 14px; color:#f4c86a; background:#25221b; font-size:11px; }
 .header { flex:0 0 58px; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 16px; border-bottom:1px solid #2c3138; }
 .heading { display:flex; flex-direction:column; gap:3px; min-width:0; }.title { font-size:18px; font-weight:760; letter-spacing:-.02em; }.meta { color:#aab0b8; font-size:11px; }
@@ -22,4 +69,4 @@
 .pay { width:100%; min-height:44px; margin-top:8px; border:0; border-radius:7px; background:#20a99a; color:#061b19; font-size:13px; font-weight:760; cursor:pointer; }.pay:hover:not(:disabled) { background:#39c3b2; }.pay:disabled { opacity:.42; cursor:not-allowed; }
 .secondary { display:flex; align-items:center; gap:4px; margin-top:5px; }.secondary button { flex:1; min-height:30px; padding:3px 5px; border:0; border-radius:5px; background:transparent; color:#aeb4bc; font-size:10px; font-weight:600; cursor:pointer; }.secondary button:hover:not(:disabled) { background:#252a31; color:#fff; }.secondary button:disabled { opacity:.38; cursor:not-allowed; }
 @media(max-width:1024px) { .panel { min-width:300px; flex-basis:42%; width:42%; } }
-@media(max-width:760px) { .panel.panel { flex:1 1 auto; width:100%; min-width:0; max-height:55vh; border-radius:12px; }.footer { padding-bottom:8px; }.item { min-height:62px; } }
+@media(max-width:760px) { .panel.panel { flex:1 1 auto; width:100%; min-width:0; max-height:55vh; border-radius:12px; }.footer { padding-bottom:8px; }.item { min-height:62px; }.redesignPanel .header { flex-basis:48px; padding:0 12px; }.redesignPanel .footer { padding:7px 10px calc(8px + env(safe-area-inset-bottom)); } }

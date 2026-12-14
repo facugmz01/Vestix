@@ -6,10 +6,13 @@ import { TopBar }      from './TopBar';
 import { MobileNav }   from './MobileNav';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { useSidebarStore } from '@/store/sidebar.store';
+import { useInterfaceStore } from '@/store/interface.store';
+import { RedesignAdminLayout } from './RedesignAdminLayout';
 import styles from './AdminLayout.module.css';
 
 export function AdminLayout() {
   const isCollapsed = useSidebarStore((s) => s.isCollapsed);
+  const interfaceVersion = useInterfaceStore((s) => s.version);
   const location = useLocation();
 
   // Trigger window resize event when sidebar collapses or expands
@@ -28,6 +31,8 @@ export function AdminLayout() {
       mainEl.scrollTop = 0;
     }
   }, [location.pathname]);
+
+  if (interfaceVersion === 'redesign') return <RedesignAdminLayout />;
 
   return (
     <div className={clsx('spatial-workspace', styles.workspace)}>

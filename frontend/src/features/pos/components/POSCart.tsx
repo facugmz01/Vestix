@@ -50,6 +50,7 @@ type CartVariant = {
 };
 
 export function POSCart({
+  redesign = false,
   subtotal,
   grandTotal,
   amountDue,
@@ -64,6 +65,7 @@ export function POSCart({
   onCheckoutQuotation,
   onCheckoutPayment,
 }: {
+  redesign?: boolean;
   subtotal: number;
   grandTotal: number;
   amountDue: number;
@@ -187,7 +189,7 @@ export function POSCart({
   };
 
   return (
-    <aside className={`${styles.cartArea} ${orderStyles.panel}`} aria-label="Pedido actual">
+    <aside className={`${styles.cartArea} ${orderStyles.panel} ${redesign ? orderStyles.redesignPanel : ''}`} aria-label="Pedido actual">
       {isOffline && (
         <div className={orderStyles.offline}>
           <CloudOff size={16} />
@@ -199,7 +201,7 @@ export function POSCart({
 
       <div className={orderStyles.header}>
         <div className={orderStyles.heading}>
-          <div className={orderStyles.title}>Pedido</div>
+          <div className={orderStyles.title}>{redesign ? 'Carrito' : 'Pedido'}</div>
           <div className={orderStyles.meta}>{cart.length} artículo{cart.length === 1 ? '' : 's'} · {totalItems} unidad{totalItems === 1 ? '' : 'es'}</div>
         </div>
         <button
