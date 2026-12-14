@@ -164,6 +164,7 @@ export default function OnlineCatalogPage() {
   
   const [searchInput, setSearchInput] = useState(urlSearchTerm);
   const debouncedSearch = useDebounce<string>(searchInput.trim(), 350);
+  const lastUrlSearchTermRef = useRef(urlSearchTerm);
 
   const readPositiveParam = (name: string, fallback: number) => {
     const value = Number(searchParams.get(name));
@@ -204,6 +205,14 @@ export default function OnlineCatalogPage() {
 
   // Keep the catalog state in the URL so browser/device back restores the exact listing.
   useEffect(() => {
+    // A search submitted from the header changes the URL before this component's
+    // state catches up. Let the state-sync effect apply that external term first;
+    // otherwise the previous debounced value erases it from the URL.
+    if (urlSearchTerm !== lastUrlSearchTermRef.current) {
+      lastUrlSearchTermRef.current = urlSearchTerm;
+      return;
+    }
+
     const nextParams = new URLSearchParams(searchParams);
     const setOrDelete = (name: string, value: string | number) => {
       if (value) nextParams.set(name, String(value));
@@ -221,7 +230,7 @@ export default function OnlineCatalogPage() {
     if (nextParams.toString() !== searchParams.toString()) {
       setSearchParams(nextParams, { replace: true });
     }
-  }, [debouncedSearch, categoryId, brandId, sortBy, page, pageSize, searchParams, setSearchParams]);
+  }, [debouncedSearch, categoryId, brandId, sortBy, page, pageSize, searchParams, setSearchParams, urlSearchTerm]);
 
   useEffect(() => {
     if (!hasInitializedCatalogState.current) {
