@@ -214,6 +214,7 @@ export function StorefrontSearchBar({
             )}
           </div>
         </div>
+        <button type="submit" className={styles.visuallyHiddenSubmit} tabIndex={-1} aria-hidden="true" />
       </form>
 
       {/* ─── Autocomplete / Quick Results Dropdown ───────────────────────── */}
