@@ -127,8 +127,10 @@ export function StorefrontSearchBar({
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!showDropdownPanel) {
-      // Let the form's submit handler process Enter. Handling it here as well
-      // can trigger the same navigation twice when the suggestions are closed.
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        executeFullSearch(inputValue);
+      }
       return;
     }
 
